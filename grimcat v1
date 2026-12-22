@@ -53,8 +53,6 @@ local CONFIG = {
 	-- Teclas por defecto. Los módulos no tienen tecla: se encienden desde el menú.
 	Keybinds = {
 		Menu = Enum.KeyCode.X,  -- abrir/cerrar menú
-		Dash = Enum.KeyCode.Q,  -- lanzar el dash (solo con el módulo Dash encendido)
-		Sprint = Enum.KeyCode.LeftShift, -- mantener para correr (solo con Sprint encendido)
 	},
 
 	-- Pantalla de carga (la primera vez que se abre el menú)
@@ -85,7 +83,6 @@ local CONFIG = {
 		JumpBoost = { Name = "Super salto", Available = true },
 		InfJump = { Name = "Salto infinito", Available = true },
 		Noclip = { Name = "Noclip", Available = true },
-		Dash = { Name = "Dash", Available = true },
 		Fullbright = { Name = "Fullbright", Available = true },
 		HackerVision = { Name = "Visión hacker", Available = true },
 		ESPBoxes = { Name = "Cajas", Available = true },
@@ -95,10 +92,10 @@ local CONFIG = {
 		LowGravity = { Name = "Gravedad", Available = true },
 		Crosshair = { Name = "Mira", Available = true },
 		Hitmarker = { Name = "Hitmarker", Available = true },
+		DamageNumbers = { Name = "Números de daño", Available = true },
 		HitboxExpand = { Name = "Hitbox", Available = true },
 		TargetHUD = { Name = "Info objetivo", Available = true },
 		KillCounter = { Name = "Contador", Available = true },
-		Sprint = { Name = "Sprint", Available = true },
 		Spinbot = { Name = "Spinbot", Available = true },
 	},
 
@@ -121,18 +118,20 @@ local CONFIG = {
 		ESPMaxDistance = 500, ESPFill = 0.65, TracerOrigin = "Arriba", ESPWeapon = true,
 		ESPShow = "Todos", -- "Todos", "Jugadores" o "NPCs"
 		ESPVisColor = true, -- color según si lo tienes a la vista o detrás de una pared
-		ESPPerf = false,    -- los objetivos lejanos se actualizan con menos frecuencia
-		ESPEnemyColor = 1, ESPAllyColor = 2, ESPNPCColor = 3, -- posición en ESP.Palette
+		ESPPerf = true,     -- menos siluetas, y los lejanos se actualizan con menos frecuencia
+		ESPEnemyColor = 1, ESPAllyColor = 2, ESPNPCColor = 3, -- posición en ESP.Palette, o un Color3
+		ESPVisibleColor = 4, ESPHiddenColor = 1, -- a la vista / detrás de una pared
 		RadarRange = 150,
 		-- Mira
 		CrosshairStyle = "Cruz", CrosshairSize = 8, CrosshairGap = 4,
 		-- Mundo
 		XRayAmount = 0.6, GravityValue = 80,
 		-- Jugador
-		SpeedValue = 32, JumpValue = 20, DashPower = 90, DashCooldown = 1.2,
-		SprintSpeed = 30, SpinSpeed = 720, HitboxSize = 4,
+		SpeedValue = 32, JumpValue = 20, SpinSpeed = 720, HitboxSize = 4,
 		-- Interfaz
 		Accent = 1, UIScale = 1, Notifications = true, ArrayList = false,
+		-- Posición de cada pieza del HUD (false = la original)
+		HudWatermark = false, HudRadar = false, HudKills = false, HudTarget = false,
 		Watermark = true, WatermarkBG = true, WatermarkInfo = true,
 	},
 
@@ -176,13 +175,12 @@ local CONFIG = {
 	end,
 
 	ESP = {
+		PerfHighlights = 12, -- siluetas en modo rendimiento (son lo que más pesa en la gráfica)
 		MaxHighlights = 31, -- siluetas a la vez; los demás objetivos usan caja
 		Colors = {
-			-- Enemy, Ally y NPC los elige cada jugador en Visuales > Colores del ESP
+			-- Enemy, Ally, NPC, Visible y Hidden los elige cada jugador en Visuales > Colores del ESP
 			Priority = Color3.fromRGB(255, 215, 0),  -- jugadores "fijados"
 			Ignored = Color3.fromRGB(140, 140, 150), -- jugadores "ignorados"
-			Visible = Color3.fromRGB(70, 255, 120),  -- a la vista (Color por visibilidad)
-			Hidden = Color3.fromRGB(255, 70, 85),    -- detrás de una pared
 		},
 		-- Colores que se pueden elegir en el menú. Cambia los que quieras (caben 7).
 		Palette = {
@@ -738,6 +736,62 @@ local function flagOf(model)
 	return p and targetFlags[p]
 end
 
+-- Lista de objetivos vivos que comparten ESP, aimbot, radar y hitbox.
+-- Se rehace 10 veces por segundo, no en cada frame ni una vez por módulo.
+local getTargets
+do
+	local list, infos, seen = {}, {}, {}
+	local nextRefresh = 0
+
+	-- ¿Este modelo está dentro de otro personaje? (skins, monturas, rigs anidados)
+	local function isNested(model)
+		local outer = model:FindFirstAncestorWhichIsA("Model")
+		while outer and outer ~= workspace do
+			if outer:FindFirstChildOfClass("Humanoid") then return true end
+			outer = outer:FindFirstAncestorWhichIsA("Model")
+		end
+		return false
+	end
+
+	getTargets = function()
+		local now = os.clock()
+		if now < nextRefresh then return list end
+		nextRefresh = now + 0.1
+		table.clear(list)
+		table.clear(seen)
+		local myChar = player.Character
+		for hum in pairs(humanoids) do
+			local model = hum.Parent
+			-- Una sola entrada por personaje, aunque tenga varios Humanoid
+			if model and model ~= myChar and not seen[model] and hum.Health > 0 and model:IsA("Model") then
+				local kind = classify(model)
+				local head = model:FindFirstChild("Head")
+				if head and not head:IsA("BasePart") then head = nil end
+				local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or head
+				if kind and root then
+					seen[model] = true
+					local info = infos[hum]
+					if not info or info.model ~= model then
+						info = { hum = hum, model = model, nested = kind == "NPC" and isNested(model) }
+						infos[hum] = info
+					end
+					info.kind, info.root, info.head, info.flag = kind, root, head, flagOf(model)
+					table.insert(list, info)
+				end
+			end
+		end
+		for hum in pairs(infos) do
+			if not humanoids[hum] then infos[hum] = nil end
+		end
+		return list
+	end
+	onCleanup(function()
+		table.clear(list)
+		table.clear(infos)
+		table.clear(seen)
+	end)
+end
+
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -822,12 +876,13 @@ end
 
 local function findAimTarget(camPos, aimDir, myChar)
 	local candidates = {}
-	for hum in pairs(humanoids) do
-		local model = hum.Parent
-		if model and model ~= myChar and model:IsA("Model") and hum.Health > 0 then
-			local kind = classify(model)
-			if kind and isHostile(kind) and flagOf(model) ~= "ignore"
-				and not (CONFIG.Aim.SkipForceField and model:FindFirstChildOfClass("ForceField")) then
+	for _, info in ipairs(getTargets()) do
+		local model = info.model
+		if info.hum.Health > 0 and info.flag ~= "ignore" and isHostile(info.kind) then
+			-- Descarte barato: lejos o a tu espalda
+			local rough = info.root.Position - camPos
+			local reach = rough.Magnitude
+			if reach <= S.TargetDistance + 10 and (reach < 15 or rough:Dot(aimDir) > 0) then
 				local part = getAimPart(model)
 				if part then
 					local to = part.Position - camPos
@@ -835,9 +890,10 @@ local function findAimTarget(camPos, aimDir, myChar)
 					if dist > 1 and dist <= S.TargetDistance then
 						local cone = S.AimFOV * (model == aim.target and CONFIG.Aim.StickyMultiplier or 1)
 						local angle = angleBetween(aimDir, to.Unit)
-						if angle <= cone then
+						if angle <= cone
+							and not (CONFIG.Aim.SkipForceField and model:FindFirstChildOfClass("ForceField")) then
 							-- los "fijados" van primero
-							if flagOf(model) == "priority" then angle -= 1000 end
+							if info.flag == "priority" then angle -= 1000 end
 							table.insert(candidates, { model = model, part = part, angle = angle })
 						end
 					end
@@ -955,12 +1011,13 @@ do
 	-- [Humanoid] = { model, hum, root, dist, color, frame, hl, tag, box, tracer, arrow... }
 	local espEntries = {}
 	local targets = {}         -- entradas visibles en este frame (se reutiliza)
-	local seenModels = {}      -- modelos ya dibujados en este frame
 	local freeHighlights = {}  -- Highlight libres para reutilizar
 	local effects = nil        -- carpeta de los Highlight
 	local frameId = 0          -- sube cada vez que se reúnen los objetivos
 	local tick = 0             -- sube cada frame
 	local slot = 0
+	local nextCollect = 0
+	local sightBudget = 0      -- comprobaciones de visibilidad que quedan en este frame
 	local active = false
 
 	local HP_LOW = Color3.fromRGB(255, 70, 70)
@@ -1024,24 +1081,48 @@ do
 			e.hl = table.remove(freeHighlights) or new("Highlight", {
 				OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = effects,
 			})
+			e.hlColor, e.hlFill = nil, nil
 			e.hl.Adornee = e.model
 			e.hl.Enabled = true
 		end
-		e.hl.FillColor = e.color
-		e.hl.FillTransparency = S.ESPFill
-		e.hl.OutlineColor = e.color
+		-- Tocar un Highlight es caro: solo cuando algo cambia
+		if e.hlColor ~= e.color then
+			e.hlColor = e.color
+			e.hl.FillColor = e.color
+			e.hl.OutlineColor = e.color
+		end
+		if e.hlFill ~= S.ESPFill then
+			e.hlFill = S.ESPFill
+			e.hl.FillTransparency = S.ESPFill
+		end
 	end
 
 	-- Cada cuántos frames se redibuja un objetivo (solo en modo rendimiento)
 	local function drawEvery(dist)
-		if not S.ESPPerf or dist < 100 then return 1 end
-		return dist < 250 and 2 or 4
+		if not S.ESPPerf or dist < 120 then return 1 end
+		return dist < 300 and 2 or 3
+	end
+
+	-- Mueve un Frame solo si cambió al menos un píxel
+	local function place(obj, last, x, y, w, h)
+		x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+		if last.x ~= x or last.y ~= y then
+			last.x, last.y = x, y
+			obj.Position = UDim2.fromOffset(x, y)
+		end
+		if w then
+			w, h = math.floor(w + 0.5), math.floor(h + 0.5)
+			if last.w ~= w or last.h ~= h then
+				last.w, last.h = w, h
+				obj.Size = UDim2.fromOffset(w, h)
+			end
+		end
 	end
 
 	-- Tamaño real del cuerpo, en el espacio del root. Sin accesorios ni armas.
 	local function updateSize(e, now)
 		if e.size and now < e.nextSize then return end
-		e.nextSize = now + (S.ESPPerf and 1.5 or 0.5)
+		e.nextSize = now + (S.ESPPerf and 4 or 1.5)
 		local inv = e.root.CFrame:Inverse()
 		local lo, hi
 		local count = 0
@@ -1085,19 +1166,21 @@ do
 			e.color = e.baseColor
 			return
 		end
+		e.color = e.visible and CONFIG.ESP.Colors.Visible or CONFIG.ESP.Colors.Hidden
 		if not e.nextSight or now >= e.nextSight then
-			local wait = (S.ESPPerf and e.dist > 100) and 0.4 or 0.12
+			if sightBudget <= 0 then return end -- le toca en el siguiente frame
+			sightBudget -= 1
+			local wait = S.ESPPerf and (e.dist > 100 and 0.5 or 0.25) or 0.12
 			e.nextSight = now + wait * (0.75 + math.random() * 0.5) -- repartidos entre frames
-			local head = e.model:FindFirstChild("Head")
 			e.visible = canSee(camPos, e.root, e.model)
-				or (head ~= nil and head:IsA("BasePart") and canSee(camPos, head, e.model))
+				or (e.head ~= nil and e.head ~= e.root and canSee(camPos, e.head, e.model))
 		end
 		e.color = e.visible and CONFIG.ESP.Colors.Visible or CONFIG.ESP.Colors.Hidden
 	end
 
 	-- Nombre / distancia / arma / vida
-	local function drawTag(e, cam)
-		if not (S.ESPNames or S.ESPHealth) then hide(e.tag) return end
+	local function drawTag(e, cam, near)
+		if not near or not (S.ESPNames or S.ESPHealth) then hide(e.tag) return end
 		if not e.tag then
 			e.tag = new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 24),
@@ -1113,22 +1196,21 @@ do
 				BorderSizePixel = 0, Parent = e.tag,
 			})
 			e.hpFill = new("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = e.hpBack })
+			e.tagAt = {}
 		end
 
 		-- Justo encima de la cabeza, sea cual sea el tamaño del personaje
-		local head = e.model:FindFirstChild("Head")
-		local anchor = head and head:IsA("BasePart") and head or e.root
+		local anchor = e.head or e.root
 		local height = anchor == e.root and e.center.Y + e.size.Y / 2 or (headSizes[anchor] or anchor.Size).Y / 2
 		local pos = cam:WorldToViewportPoint(anchor.Position + Vector3.new(0, height + 0.8, 0))
 		e.tag.Visible = pos.Z > 0
 		if pos.Z <= 0 then return end
-		e.tag.Position = UDim2.fromOffset(pos.X, pos.Y)
+		place(e.tag, e.tagAt, pos.X, pos.Y)
 
 		e.name.Visible = S.ESPNames
 		if S.ESPNames then
 			local dist = math.floor(e.dist)
-			local tool = S.ESPWeapon and e.model:FindFirstChildOfClass("Tool")
-			local toolName = tool and tool.Name or ""
+			local toolName = e.toolName
 			-- El texto solo se rehace cuando cambia algo
 			if e.lastDist ~= dist or e.lastTool ~= toolName then
 				e.lastDist, e.lastTool = dist, toolName
@@ -1137,28 +1219,48 @@ do
 				if toolName ~= "" then text = text .. "  ·  " .. toolName end
 				e.name.Text = text
 			end
-			e.name.TextColor3 = e.color
+			if e.nameColor ~= e.color then
+				e.nameColor = e.color
+				e.name.TextColor3 = e.color
+			end
 		end
 
 		e.hpBack.Visible = S.ESPHealth
 		if S.ESPHealth then
 			local hp = math.clamp(e.hum.Health / math.max(e.hum.MaxHealth, 1), 0, 1)
-			e.hpFill.Size = UDim2.fromScale(hp, 1)
-			e.hpFill.BackgroundColor3 = HP_LOW:Lerp(HP_HIGH, hp)
+			if e.lastHp ~= hp then
+				e.lastHp = hp
+				e.hpFill.Size = UDim2.fromScale(hp, 1)
+				e.hpFill.BackgroundColor3 = HP_LOW:Lerp(HP_HIGH, hp)
+			end
 		end
 	end
 
-	-- Cajas 2D: encierran en pantalla las 8 esquinas del cuerpo
-	local function drawBox(e, cam, pos, on)
+	-- Cajas 2D. De cerca encierran las 8 esquinas del cuerpo; de lejos basta con
+	-- escalar el tamaño por la distancia (focal = píxeles por stud a 1 stud).
+	local function drawBox(e, cam, pos, on, focal)
 		if not on then hide(e.box) return end
 		if not e.box then
 			e.box = new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = tracerLayer,
 			})
 			e.boxStroke = stroke(e.box, e.color, 1.5)
+			e.boxAt = {}
 		end
 		e.box.Visible = pos.Z > 0
 		if pos.Z <= 0 then return end
+		if e.boxColor ~= e.color then
+			e.boxColor = e.color
+			e.boxStroke.Color = e.color
+		end
+		if pos.Z > 60 then
+			local scale = focal / pos.Z
+			local rootCF, right = e.root.CFrame, cam.CFrame.RightVector
+			local width = math.abs(right:Dot(rootCF.RightVector)) * e.size.X + math.abs(right:Dot(rootCF.LookVector)) * e.size.Z
+			place(e.box, e.boxAt, pos.X, pos.Y - e.center.Y * scale,
+				math.max(width * scale, 3), math.max(e.size.Y * scale, 4))
+			return
+		end
 		local cf = e.root.CFrame * CFrame.new(e.center)
 		local half = e.size / 2
 		local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
@@ -1177,9 +1279,7 @@ do
 			e.box.Visible = false
 			return
 		end
-		e.box.Size = UDim2.fromOffset(math.max(maxX - minX, 3), math.max(maxY - minY, 4))
-		e.box.Position = UDim2.fromOffset((minX + maxX) / 2, (minY + maxY) / 2)
-		e.boxStroke.Color = e.color
+		place(e.box, e.boxAt, (minX + maxX) / 2, (minY + maxY) / 2, math.max(maxX - minX, 3), math.max(maxY - minY, 4))
 	end
 
 	-- Tracers
@@ -1245,51 +1345,36 @@ do
 		return S.ESPShow ~= "NPCs" and isHostile(kind)
 	end
 
-	-- ¿Este modelo está dentro de otro personaje? (skins, monturas, rigs anidados)
-	local function isNested(model)
-		local outer = model:FindFirstAncestorWhichIsA("Model")
-		while outer and outer ~= workspace do
-			if outer:FindFirstChildOfClass("Humanoid") then return true end
-			outer = outer:FindFirstAncestorWhichIsA("Model")
-		end
-		return false
-	end
-
-	-- Reúne los objetivos válidos de este frame en `targets`
+	-- Reúne en `targets` los objetivos que toca dibujar
 	local function collectTargets(camPos)
 		table.clear(targets)
-		table.clear(seenModels)
-		local myChar = player.Character
-		for hum in pairs(humanoids) do
-			local model = hum.Parent
-			if model and model ~= myChar and not seenModels[model] and model:IsA("Model") and hum.Health > 0 then
-				local kind = classify(model)
-				local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
-				if kind and isShown(kind) and root then
-					local dist = (root.Position - camPos).Magnitude
-					-- Un solo ESP por personaje, aunque tenga varios Humanoid
-					if dist <= S.ESPMaxDistance and not (kind == "NPC" and isNested(model)) then
-						seenModels[model] = true
-						local e = espEntries[hum]
-						if not e then
-							slot += 1
-							e = { model = model, hum = hum, slot = slot }
-							espEntries[hum] = e
-						end
-						local flag = flagOf(model)
-						if not e.shown then e.fresh = true end
-						e.shown = true
-						e.frame = frameId
-						e.flag = flag
-						e.root, e.dist = root, dist
-						e.baseColor = (flag == "priority" and CONFIG.ESP.Colors.Priority)
-							or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
-							or CONFIG.ESP.Colors[kind]
-						-- Orden para repartir siluetas: fijados, luego los más cercanos.
-						-- El que ya tiene una gana un 10% para que no parpadee en el límite.
-						e.rank = flag == "priority" and -1 or dist * (e.hl and 0.9 or 1)
-						table.insert(targets, e)
+		local needTool = S.ESPNames and S.ESPWeapon
+		for _, info in ipairs(getTargets()) do
+			local hum, root = info.hum, info.root
+			if not info.nested and hum.Health > 0 and humanoids[hum] and isShown(info.kind) then
+				local dist = (root.Position - camPos).Magnitude
+				if dist <= S.ESPMaxDistance then
+					local e = espEntries[hum]
+					if not e then
+						slot += 1
+						e = { model = info.model, hum = hum, slot = slot }
+						espEntries[hum] = e
 					end
+					local flag = info.flag
+					if not e.shown then e.fresh = true end
+					e.shown = true
+					e.frame = frameId
+					e.flag = flag
+					e.root, e.head, e.dist = root, info.head, dist
+					local tool = needTool and info.model:FindFirstChildOfClass("Tool")
+					e.toolName = tool and tool.Name or ""
+					e.baseColor = (flag == "priority" and CONFIG.ESP.Colors.Priority)
+						or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
+						or CONFIG.ESP.Colors[info.kind]
+					-- Orden para repartir siluetas: fijados, luego los más cercanos.
+					-- El que ya tiene una gana un 10% para que no parpadee en el límite.
+					e.rank = flag == "priority" and -1 or dist * (e.hl and 0.9 or 1)
+					table.insert(targets, e)
 				end
 			end
 		end
@@ -1302,7 +1387,6 @@ do
 				active = false
 				for _, e in pairs(espEntries) do hideEntry(e) end
 				table.clear(targets)
-				table.clear(seenModels)
 			end
 			return
 		end
@@ -1312,22 +1396,25 @@ do
 		local camPos = cam.CFrame.Position
 		if S.ESPHighlight then ensureEffects() end
 
-		-- En modo rendimiento la lista de objetivos se rehace cada 6 frames
-		if not active or not S.ESPPerf or tick % 6 == 0 then
+		-- La lista se rehace 10 veces por segundo; las posiciones, al dibujar
+		local maxHighlights = S.ESPPerf and math.min(CONFIG.ESP.PerfHighlights, MAX_HIGHLIGHTS) or MAX_HIGHLIGHTS
+		if not active or now >= nextCollect then
 			active = true
+			nextCollect = now + 0.1
 			frameId += 1
 			collectTargets(camPos)
 			-- Fuera de rango o que ya no son objetivo
 			for _, e in pairs(espEntries) do
 				if e.shown and e.frame ~= frameId then hideEntry(e) end
 			end
-			if S.ESPHighlight and #targets > MAX_HIGHLIGHTS then
+			if S.ESPHighlight and #targets > maxHighlights then
 				table.sort(targets, function(a, b) return a.rank < b.rank end)
 			end
 		end
-		-- Se liberan antes de repartir: así nunca existen más de MAX_HIGHLIGHTS
-		for i = MAX_HIGHLIGHTS + 1, #targets do releaseHighlight(targets[i]) end
+		-- Se liberan antes de repartir: así nunca existen más de la cuenta
+		for i = maxHighlights + 1, #targets do releaseHighlight(targets[i]) end
 
+		sightBudget = 6
 		if S.ESPVisColor then
 			sightParams.FilterDescendantsInstances = { cam, player.Character }
 		end
@@ -1337,18 +1424,21 @@ do
 			or (S.TracerOrigin == "Arriba" and Vector2.new(vp.X / 2, 0))
 			or Vector2.new(vp.X / 2, vp.Y - 8)
 
+		local focal = vp.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2))
 		for i, e in ipairs(targets) do
-			local hasHighlight = S.ESPHighlight and i <= MAX_HIGHLIGHTS
+			local hasHighlight = S.ESPHighlight and i <= maxHighlights
 			local due = e.fresh or (tick + e.slot) % drawEvery(e.dist) == 0
 			if not e.dead and (due or hasHighlight ~= (e.hl ~= nil)) then
 				e.fresh = false
 				local pos = cam:WorldToViewportPoint(e.root.Position)
-				updateSize(e, now)
+				-- Lo que queda fuera de la pantalla no necesita caja ni nombre
+				local near = pos.Z > 0 and pos.X > -300 and pos.X < vp.X + 300 and pos.Y > -300 and pos.Y < vp.Y + 300
+				if near then updateSize(e, now) end
 				updateColor(e, camPos, now)
 				drawHighlight(e, hasHighlight)
 				-- Sin hueco para silueta: se marca con una caja
-				drawBox(e, cam, pos, S.ESPBoxes or (S.ESPHighlight and not hasHighlight))
-				drawTag(e, cam)
+				drawBox(e, cam, pos, near and (S.ESPBoxes or (S.ESPHighlight and not hasHighlight)), focal)
+				drawTag(e, cam, near)
 				drawTracer(e, pos, origin)
 				drawArrow(e, cam, pos, vp)
 			end
@@ -1359,19 +1449,10 @@ end
 ----------------------------------------------------------------------
 -- MÓDULO: MOVIMIENTO
 ----------------------------------------------------------------------
-local sprinting = false
 local function movementStep()
 	local hum = getHum()
 	if not hum then return end
-	local key = KEYBINDS.Sprint
-	if S.Sprint and key and UserInputService:IsKeyDown(key) and not UserInputService:GetFocusedTextBox() then
-		sprinting = true
-		local speed = math.max(S.SprintSpeed, S.Speed and S.SpeedValue or 0)
-		if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end
-	elseif sprinting then
-		sprinting = false
-		hum.WalkSpeed = S.Speed and S.SpeedValue or ORIGINAL.WalkSpeed
-	elseif S.Speed and hum.WalkSpeed ~= S.SpeedValue then
+	if S.Speed and hum.WalkSpeed ~= S.SpeedValue then
 		hum.WalkSpeed = S.SpeedValue
 	end
 	if S.JumpBoost then
@@ -1382,17 +1463,29 @@ end
 
 -- Noclip
 local noclipParts = setmetatable({}, { __mode = "k" })
-connect(RunService.Stepped, function()
-	if not S.Noclip then return end
-	local char = getChar()
-	if not char then return end
-	for _, part in ipairs(char:GetDescendants()) do
-		if part:IsA("BasePart") and part.CanCollide then
-			noclipParts[part] = true
-			part.CanCollide = false
+do
+	-- Las piezas del personaje se buscan 2 veces por segundo, no en cada paso de física
+	local parts, partsOf, nextScan = {}, nil, 0
+	connect(RunService.Stepped, function()
+		if not S.Noclip then return end
+		local char = getChar()
+		if not char then return end
+		local now = os.clock()
+		if char ~= partsOf or now >= nextScan then
+			partsOf, nextScan = char, now + 0.5
+			table.clear(parts)
+			for _, d in ipairs(char:GetDescendants()) do
+				if d:IsA("BasePart") then table.insert(parts, d) end
+			end
 		end
-	end
-end)
+		for _, part in ipairs(parts) do
+			if part.CanCollide then
+				noclipParts[part] = true
+				part.CanCollide = false
+			end
+		end
+	end)
+end
 
 -- Salto infinito
 local lastAirJump = 0
@@ -1407,38 +1500,7 @@ connect(UserInputService.JumpRequest, function()
 	end
 end)
 
--- Dash
-local lastDash = -math.huge
 local fovTween
-local function doDash()
-	if not S.Dash then return end
-	local root, hum = getRoot(), getHum()
-	if not (root and hum) or hum.Health <= 0 then return end
-	if os.clock() - lastDash < S.DashCooldown then return end
-	local dir = hum.MoveDirection
-	if dir.Magnitude < 0.1 then
-		local look = workspace.CurrentCamera.CFrame.LookVector
-		dir = Vector3.new(look.X, 0, look.Z)
-	end
-	if dir.Magnitude < 0.01 then return end
-	lastDash = os.clock()
-
-	local att = new("Attachment", { Name = "__Dash", Parent = root })
-	local lv = new("LinearVelocity", {
-		Attachment0 = att, MaxForce = math.huge, RelativeTo = Enum.ActuatorRelativeTo.World,
-		VelocityConstraintMode = Enum.VelocityConstraintMode.Vector, VectorVelocity = dir.Unit * S.DashPower, Parent = root,
-	})
-	task.delay(0.15, function()
-		lv:Destroy()
-		att:Destroy()
-	end)
-
-	-- Golpe de FOV para que se sienta rápido
-	local cam = workspace.CurrentCamera
-	if fovTween then fovTween:Cancel() end
-	cam.FieldOfView = S.FOV + 10
-	fovTween = tween(cam, 0.35, { FieldOfView = S.FOV }, Enum.EasingStyle.Quad)
-end
 
 ----------------------------------------------------------------------
 -- QUÉ PASA AL CAMBIAR CADA AJUSTE
@@ -1526,17 +1588,26 @@ onAccent(function()
 end)
 
 APPLY.Accent = function(index)
-	THEME.Accent = CONFIG.AccentPresets[index][2]
-	THEME.Accent2 = CONFIG.AccentPresets[index][3]
+	if typeof(index) == "Color3" then -- color libre: el segundo tono sale del primero
+		local h, s, v = index:ToHSV()
+		THEME.Accent = index
+		THEME.Accent2 = Color3.fromHSV((h + 0.08) % 1, s, v * 0.8)
+	else
+		THEME.Accent = CONFIG.AccentPresets[index][2]
+		THEME.Accent2 = CONFIG.AccentPresets[index][3]
+	end
 	for _, fn in ipairs(accentRefreshers) do fn() end
 	for _, c in pairs(components) do c.Refresh() end
 	for _, fn in ipairs(tabRefreshers) do fn() end
 	for _, fn in ipairs(chipRefreshers) do fn() end
 end
 -- Colores del ESP (también los usa el radar)
-for key, kind in pairs({ ESPEnemyColor = "Enemy", ESPAllyColor = "Ally", ESPNPCColor = "NPC" }) do
+for key, kind in pairs({
+	ESPEnemyColor = "Enemy", ESPAllyColor = "Ally", ESPNPCColor = "NPC",
+	ESPVisibleColor = "Visible", ESPHiddenColor = "Hidden",
+}) do
 	APPLY[key] = function(index)
-		CONFIG.ESP.Colors[kind] = CONFIG.ESP.Palette[index][2]
+		CONFIG.ESP.Colors[kind] = typeof(index) == "Color3" and index or CONFIG.ESP.Palette[index][2]
 	end
 	APPLY[key](S[key])
 end
@@ -1573,6 +1644,7 @@ end
 ----------------------------------------------------------------------
 -- EXTRAS: mira, hitmarker, estadísticas, radar, rayos X, gravedad
 ----------------------------------------------------------------------
+local hudEdit = { on = false, pieces = { HudWatermark = { obj = watermark, name = "Marca de agua" } } } -- ver MOVER EL HUD
 local stats = { kills = 0, deaths = 0, hits = 0, streak = 0, best = 0, joined = os.clock(), lastFire = -math.huge }
 
 -- Mira personalizada + hitmarker + estadísticas
@@ -1620,6 +1692,7 @@ do
 		end
 	end
 
+	local drawn = {}
 	connect(RunService.RenderStepped, function()
 		local cam = workspace.CurrentCamera
 		if not cam then return end
@@ -1630,6 +1703,9 @@ do
 		cross.Position = UDim2.fromOffset(sp.X, sp.Y)
 		local color = aim.target and THEME.Danger or THEME.Accent
 		local style, size, gap = S.CrosshairStyle, S.CrosshairSize, S.CrosshairGap
+		-- Se redibuja solo si cambió algo
+		if drawn.color == color and drawn.style == style and drawn.size == size and drawn.gap == gap then return end
+		drawn.color, drawn.style, drawn.size, drawn.gap = color, style, size, gap
 		for i, a in ipairs(arms) do
 			a.Visible = style == "Cruz"
 			a.BackgroundColor3 = color
@@ -1648,6 +1724,63 @@ do
 		ringStroke.Color = color
 	end)
 
+	-- Números de daño: flotan sobre el objetivo y se reutilizan
+	local LIFE = 0.9
+	local activeNumbers, freeNumbers = {}, {}
+	local function showDamage(hum, root, amount, kill)
+		local now = os.clock()
+		-- Varios impactos casi a la vez (escopeta) se suman en un solo número
+		for _, n in ipairs(activeNumbers) do
+			if n.hum == hum and now - n.born < 0.15 then
+				n.amount += amount
+				n.kill = n.kill or kill
+				return
+			end
+		end
+		local n = table.remove(freeNumbers)
+		if not n then
+			if #activeNumbers >= 25 then
+				n = table.remove(activeNumbers, 1)
+			else
+				n = { label = new("TextLabel", {
+					AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(120, 30), BackgroundTransparency = 1,
+					Font = THEME.Black, Text = "", Visible = false, Parent = hud,
+				}) }
+			end
+		end
+		n.hum, n.amount, n.kill, n.born = hum, amount, kill, now
+		n.pos = root.Position + Vector3.new(0, 2, 0)
+		n.side = math.random() * 50 - 25 -- píxeles, para que no se encimen
+		table.insert(activeNumbers, n)
+	end
+
+	connect(RunService.RenderStepped, function()
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local now = os.clock()
+		for i = #activeNumbers, 1, -1 do
+			local n = activeNumbers[i]
+			local a = (now - n.born) / LIFE
+			if a >= 1 then
+				n.label.Visible = false
+				n.hum = nil
+				table.remove(activeNumbers, i)
+				table.insert(freeNumbers, n)
+			else
+				local rise = 1 - (1 - a) * (1 - a)
+				local p = cam:WorldToViewportPoint(n.pos + Vector3.new(0, rise * 2, 0))
+				local fade = math.clamp((a - 0.55) / 0.45, 0, 1)
+				n.label.Visible = p.Z > 0
+				n.label.Position = UDim2.fromOffset(p.X + n.side, p.Y)
+				n.label.Text = tostring(math.max(1, math.floor(n.amount + 0.5)))
+				n.label.TextSize = (n.kill and 26 or 20) + 8 * math.max(0, 1 - a * 6)
+				n.label.TextColor3 = n.kill and THEME.Danger or THEME.Accent
+				n.label.TextTransparency = fade
+				n.label.TextStrokeTransparency = 0.4 + 0.6 * fade
+			end
+		end
+	end)
+
 	-- ¿Estás disparando? (clic, gatillo del mando o toque)
 	connect(RunService.Heartbeat, function()
 		if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
@@ -1661,9 +1794,9 @@ do
 	local function watch(hum, conns)
 		local last = hum.Health
 		table.insert(conns, hum.HealthChanged:Connect(function(health)
-			local dropped = health < last
+			local lost = last - health
 			last = health
-			if not dropped then return end
+			if lost <= 0 then return end
 			if os.clock() - math.max(stats.lastFire, trigger.lastShot) > 0.6 then return end
 			local model = hum.Parent
 			if not model or model == player.Character then return end
@@ -1686,6 +1819,7 @@ do
 				notify("Eliminado", who .. (stats.streak > 1 and ("  ·  racha x" .. stats.streak) or ""), THEME.Danger)
 			end
 			if S.Hitmarker then showHit(kill) end
+			if S.DamageNumbers then showDamage(hum, root, lost, kill) end
 		end))
 	end
 	for hum, conns in pairs(humanoids) do watch(hum, conns) end
@@ -1716,6 +1850,7 @@ do
 	})
 	corner(radar)
 	accentGradient(stroke(radar, WHITE, 1.5), 45)
+	hudEdit.pieces.HudRadar = { obj = radar, name = "Radar" }
 	local inner = new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5),
 		BackgroundTransparency = 1, Parent = radar,
@@ -1742,9 +1877,11 @@ do
 	})
 
 	local dots = {}
+	local nextDraw = 0
 	connect(RunService.RenderStepped, function()
-		radar.Visible = S.Radar
-		if not S.Radar then return end
+		radar.Visible = S.Radar or hudEdit.on
+		if not radar.Visible or os.clock() < nextDraw then return end
+		nextDraw = os.clock() + 1 / 30
 		local cam = workspace.CurrentCamera
 		if not cam then return end
 		local camCF = cam.CFrame
@@ -1753,33 +1890,26 @@ do
 		local basis = CFrame.lookAt(camCF.Position, camCF.Position + flat)
 		rangeLabel.Text = math.floor(S.RadarRange) .. " st"
 
-		local myChar = player.Character
 		local used = 0
-		for hum in pairs(humanoids) do
-			local model = hum.Parent
-			if model and model ~= myChar and model:IsA("Model") and hum.Health > 0 then
-				local kind = classify(model)
-				local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
-				if kind and root and (kind ~= "NPC" or S.IncludeNPCs) then
-					local rel = basis:PointToObjectSpace(root.Position)
-					local v = Vector2.new(rel.X, rel.Z) / S.RadarRange * half
-					if v.Magnitude <= half then
-						used += 1
-						local d = dots[used]
-						if not d then
-							d = new("Frame", {
-								AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(6, 6), ZIndex = 2, Parent = radar,
-							})
-							corner(d)
-							dots[used] = d
-						end
-						local flag = flagOf(model)
-						d.Visible = true
-						d.Position = UDim2.fromOffset(size / 2 + v.X, size / 2 + v.Y)
-						d.BackgroundColor3 = (flag == "priority" and CONFIG.ESP.Colors.Priority)
-							or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
-							or CONFIG.ESP.Colors[kind]
+		for _, info in ipairs(getTargets()) do
+			if not info.nested and info.hum.Health > 0 and (info.kind ~= "NPC" or S.IncludeNPCs) then
+				local rel = basis:PointToObjectSpace(info.root.Position)
+				local v = Vector2.new(rel.X, rel.Z) / S.RadarRange * half
+				if v.Magnitude <= half then
+					used += 1
+					local d = dots[used]
+					if not d then
+						d = new("Frame", {
+							AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(6, 6), ZIndex = 2, Parent = radar,
+						})
+						corner(d)
+						dots[used] = d
 					end
+					d.Visible = true
+					d.Position = UDim2.fromOffset(size / 2 + v.X, size / 2 + v.Y)
+					d.BackgroundColor3 = (info.flag == "priority" and CONFIG.ESP.Colors.Priority)
+						or (info.flag == "ignore" and CONFIG.ESP.Colors.Ignored)
+						or CONFIG.ESP.Colors[info.kind]
 				end
 			end
 		end
@@ -1809,23 +1939,18 @@ do
 		acc += dt
 		if acc < 0.25 then return end
 		acc = 0
-		local myChar = player.Character
 		local size = Vector3.new(S.HitboxSize, S.HitboxSize, S.HitboxSize)
 		local seen = {}
-		for hum in pairs(humanoids) do
-			local model = hum.Parent
-			local head = model and model:FindFirstChild("Head")
-			if head and head:IsA("BasePart") and model ~= myChar and model:IsA("Model") then
-				local kind = classify(model)
-				if kind and isHostile(kind) and flagOf(model) ~= "ignore" and hum.Health > 0 then
-					seen[head] = true
-					if not original[head] then original[head] = head.Size end
-					if head.Size ~= size then
-						head.Size = size
-						head.CanCollide = false
-					end
-					head.LocalTransparencyModifier = 0.5
+		for _, info in ipairs(getTargets()) do
+			local head = info.head
+			if head and info.hum.Health > 0 and info.flag ~= "ignore" and isHostile(info.kind) then
+				seen[head] = true
+				if not original[head] then original[head] = head.Size end
+				if head.Size ~= size then
+					head.Size = size
+					head.CanCollide = false
 				end
+				if head.LocalTransparencyModifier ~= 0.5 then head.LocalTransparencyModifier = 0.5 end
 			end
 		end
 		-- Los que ya no son objetivo vuelven a su tamaño
@@ -1866,6 +1991,7 @@ do
 	local hpFill = new("Frame", { Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, Parent = hpBack })
 	corner(hpFill)
 
+	hudEdit.pieces.HudTarget = { obj = card, name = "Info del objetivo" }
 	local current
 	local acc = 0
 	connect(RunService.Heartbeat, function(dt)
@@ -1873,6 +1999,12 @@ do
 		if acc < 0.1 then return end
 		acc = 0
 		local cam = workspace.CurrentCamera
+		if hudEdit.on then -- muestra vacía para poder colocarla
+			card.Visible = true
+			current = nil
+			nameLabel.Text, infoLabel.Text, pic.Image = "Objetivo", "vida  ·  distancia  ·  arma", ""
+			return
+		end
 		if not S.TargetHUD or not cam then
 			card.Visible = false
 			return
@@ -1927,13 +2059,14 @@ do
 		Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
 		Font = THEME.Mono, TextSize = 12, TextColor3 = THEME.Text2, Text = "", Parent = box,
 	})
+	hudEdit.pieces.HudKills = { obj = box, name = "Contador" }
 	local acc = 0
 	connect(RunService.Heartbeat, function(dt)
 		acc += dt
 		if acc < 0.25 then return end
 		acc = 0
-		box.Visible = S.KillCounter
-		if not S.KillCounter then return end
+		box.Visible = S.KillCounter or hudEdit.on
+		if not box.Visible then return end
 		local kd = stats.deaths > 0 and stats.kills / stats.deaths or stats.kills
 		label.Text = string.format("BAJAS %d  ·  RACHA %d  ·  K/D %.2f", stats.kills, stats.streak, kd)
 	end)
@@ -1958,26 +2091,39 @@ end
 -- Rayos X: vuelve transparente el mapa (solo en tu pantalla)
 do
 	local touched = {}
-	local function isCharacterPart(part)
-		local m = part:FindFirstAncestorOfClass("Model")
-		while m do
-			if m:FindFirstChildOfClass("Humanoid") then return true end
-			m = m:FindFirstAncestorOfClass("Model")
-		end
-		return false
-	end
+	local run = 0
+	-- Reparte el trabajo entre frames para que encenderlo no congele el juego
 	APPLY.XRay = function(on)
+		run += 1
+		local token = run
 		for part in pairs(touched) do
 			if part.Parent then part.LocalTransparencyModifier = 0 end
 		end
 		table.clear(touched)
 		if not on then return end
-		for _, d in ipairs(workspace:GetDescendants()) do
-			if d:IsA("BasePart") and d ~= workspace.Terrain and d.Transparency < 0.95 and not isCharacterPart(d) then
-				touched[d] = true
-				d.LocalTransparencyModifier = S.XRayAmount
+		task.spawn(function()
+			local inCharacter = {} -- [contenedor] = ¿está dentro de un personaje?
+			local function check(container)
+				if not container or container == workspace then return false end
+				local known = inCharacter[container]
+				if known == nil then
+					known = (container:IsA("Model") and container:FindFirstChildOfClass("Humanoid") ~= nil)
+						or check(container.Parent)
+					inCharacter[container] = known
+				end
+				return known
 			end
-		end
+			for i, d in ipairs(workspace:GetDescendants()) do
+				if i % 1500 == 0 then
+					task.wait()
+					if token ~= run then return end
+				end
+				if d:IsA("BasePart") and d ~= workspace.Terrain and d.Transparency < 0.95 and not check(d.Parent) then
+					touched[d] = true
+					d.LocalTransparencyModifier = S.XRayAmount
+				end
+			end
+		end)
 	end
 	APPLY.XRayAmount = function(v)
 		for part in pairs(touched) do
@@ -2010,7 +2156,14 @@ end
 local W, H, TOP, SIDE, FOOT = 780, 490, 50, 164, 28
 local PAD_L, PAD_R, GAP = 18, 24, 14
 local COL_W = math.floor((W - SIDE - PAD_L - PAD_R - GAP) / 2)
-local live = {} -- estado compartido entre partes de la interfaz
+local live = { index = {} } -- estado compartido entre partes de la interfaz
+
+-- Anota una opción para el buscador
+local function indexOption(obj, label, tipText)
+	table.insert(live.index, {
+		obj = obj, label = label, tip = tipText or "", tab = live.buildTab, section = live.buildSection,
+	})
+end
 
 local gui = new("ScreenGui", {
 	Name = "GrimCat_Menu", ResetOnSpawn = false, IgnoreGuiInset = true,
@@ -2231,6 +2384,164 @@ local function attachTip(obj, text)
 end
 
 ----------------------------------------------------------------------
+-- SELECTOR DE COLOR LIBRE (el "+" de cada fila de colores)
+----------------------------------------------------------------------
+do
+	local PW, PH, SQ = 212, 216, 150
+	local panel = new("Frame", {
+		Size = UDim2.fromOffset(PW, PH), BackgroundColor3 = THEME.Section, BorderSizePixel = 0,
+		Active = true, Visible = false, ZIndex = 40, Parent = gui,
+	})
+	corner(panel, 12)
+	stroke(panel, WHITE).Transparency = 0.8
+	local panelScale = new("UIScale", { Parent = panel })
+
+	-- Cuadro: saturación (horizontal) y brillo (vertical)
+	local square = new("Frame", {
+		Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(SQ, SQ), BorderSizePixel = 0, Active = true, Parent = panel,
+	})
+	corner(square, 6)
+	local whiteLayer = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = square })
+	corner(whiteLayer, 6)
+	new("UIGradient", { Transparency = NumberSequence.new(0, 1), Parent = whiteLayer })
+	local blackLayer = new("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 2, Parent = square,
+	})
+	corner(blackLayer, 6)
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0), Parent = blackLayer })
+	local dot = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), ZIndex = 3, Parent = square,
+	})
+	corner(dot)
+	stroke(dot, WHITE, 2)
+
+	-- Barra de tono
+	local hueBar = new("Frame", {
+		Position = UDim2.fromOffset(SQ + 24, 12), Size = UDim2.fromOffset(24, SQ), BackgroundColor3 = WHITE,
+		BorderSizePixel = 0, Active = true, Parent = panel,
+	})
+	corner(hueBar, 6)
+	local keys = {}
+	for i = 0, 6 do
+		keys[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 1, 1))
+	end
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(keys), Parent = hueBar })
+	local hueMark = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 6, 0, 4), BackgroundColor3 = WHITE, ZIndex = 2, Parent = hueBar,
+	})
+	corner(hueMark)
+	stroke(hueMark, THEME.Bg)
+
+	-- Muestra y código
+	local preview = new("Frame", {
+		Position = UDim2.fromOffset(12, SQ + 24), Size = UDim2.fromOffset(28, 28), Parent = panel,
+	})
+	corner(preview, 8)
+	local hexBox = new("TextBox", {
+		Position = UDim2.fromOffset(48, SQ + 24), Size = UDim2.fromOffset(PW - 60, 28), BackgroundColor3 = THEME.Element,
+		Font = THEME.Mono, TextSize = 13, TextColor3 = THEME.Text, PlaceholderText = "#RRGGBB",
+		PlaceholderColor3 = THEME.SubText, Text = "", ClearTextOnFocus = false, Parent = panel,
+	})
+	corner(hexBox, 8)
+	stroke(hexBox, WHITE).Transparency = 0.85
+
+	local key, dragging, pending
+	local h, s, v = 0, 0, 1
+	local lastApply = 0
+
+	local function paint()
+		local color = Color3.fromHSV(h, s, v)
+		square.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+		dot.Position = UDim2.fromScale(s, 1 - v)
+		dot.BackgroundColor3 = color
+		hueMark.Position = UDim2.fromScale(0.5, h)
+		preview.BackgroundColor3 = color
+		if not hexBox:IsFocused() then hexBox.Text = hex(color) end
+	end
+
+	-- Al arrastrar se aplica como mucho cada 0.06 s (el acento repinta todo el menú)
+	local function apply(force)
+		pending = true
+		if not key or (not force and os.clock() - lastApply < 0.06) then return end
+		pending = false
+		lastApply = os.clock()
+		setSetting(key, Color3.fromHSV(h, s, v))
+	end
+
+	local function drag(pos)
+		if dragging == "square" then
+			local rel = (Vector2.new(pos.X, pos.Y) - square.AbsolutePosition) / square.AbsoluteSize
+			s, v = math.clamp(rel.X, 0, 1), 1 - math.clamp(rel.Y, 0, 1)
+		else
+			h = math.clamp((pos.Y - hueBar.AbsolutePosition.Y) / hueBar.AbsoluteSize.Y, 0, 1)
+		end
+		paint()
+		apply(false)
+	end
+
+	local function isPress(input)
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	for name, obj in pairs({ square = square, hue = hueBar }) do
+		obj.InputBegan:Connect(function(input)
+			if isPress(input) then
+				dragging = name
+				drag(input.Position)
+			end
+		end)
+	end
+	hexBox.FocusLost:Connect(function()
+		local ok, color = pcall(Color3.fromHex, hexBox.Text)
+		if ok and key then
+			h, s, v = color:ToHSV()
+			apply(true)
+		end
+		paint()
+	end)
+
+	live.closePicker = function()
+		if pending then apply(true) end
+		key, dragging = nil, nil
+		panel.Visible = false
+	end
+
+	live.openPicker = function(settingKey, color, button)
+		live.closePicker()
+		key = settingKey
+		h, s, v = color:ToHSV()
+		paint()
+		local scale = fitScale()
+		panelScale.Scale = scale
+		local screen, size = gui.AbsoluteSize, Vector2.new(PW, PH) * scale
+		local at = button.AbsolutePosition - gui.AbsolutePosition
+		panel.Position = UDim2.fromOffset(
+			math.clamp(at.X + button.AbsoluteSize.X - size.X, 8, math.max(8, screen.X - size.X - 8)),
+			math.clamp(at.Y + button.AbsoluteSize.Y + 8, 8, math.max(8, screen.Y - size.Y - 8))
+		)
+		panel.Visible = true
+	end
+
+	connect(UserInputService.InputChanged, function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			drag(input.Position)
+		end
+	end)
+	connect(UserInputService.InputEnded, function(input)
+		if dragging and isPress(input) then
+			dragging = nil
+			apply(true)
+		end
+	end)
+	-- Clic fuera: se cierra
+	connect(UserInputService.InputBegan, function(input)
+		if not panel.Visible or not isPress(input) then return end
+		local p, a, b = input.Position, panel.AbsolutePosition, panel.AbsolutePosition + panel.AbsoluteSize
+		if p.X < a.X or p.Y < a.Y or p.X > b.X or p.Y > b.Y then live.closePicker() end
+	end)
+end
+
+----------------------------------------------------------------------
 -- PESTAÑAS
 ----------------------------------------------------------------------
 local pages = {}
@@ -2252,6 +2563,7 @@ local function selectTab(name)
 end
 
 local function makeTab(name, position)
+	live.buildTab = name
 	local btn = new("TextButton", {
 		Text = "", AutoButtonColor = false, BackgroundColor3 = THEME.Glass, BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 34), LayoutOrder = position, Parent = tabList,
@@ -2333,6 +2645,7 @@ local function nextOrder()
 end
 
 local function makeSection(column, title)
+	live.buildSection = title
 	local sec = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = THEME.Section,
 		BackgroundTransparency = 0.35, BorderSizePixel = 0, LayoutOrder = nextOrder(), Parent = column,
@@ -2402,10 +2715,26 @@ local function makeToggle(sec, key, label, tipText)
 		text.TextColor3 = on and THEME.Text or THEME.Text2
 	end
 	row.Activated:Connect(function() setSetting(key, not S[key]) end)
+	indexOption(row, label, tipText)
 	attachTip(row, tipText)
 	components[key] = { Refresh = refresh }
 	refresh()
 end
+
+-- Un solo par de eventos para todos los sliders
+connect(UserInputService.InputChanged, function(input)
+	if live.slider and (input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch) then
+		live.slider.update(input.Position.X)
+	end
+end)
+connect(UserInputService.InputEnded, function(input)
+	if live.slider and (input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch) then
+		live.slider.release()
+		live.slider = nil
+	end
+end)
 
 -- Slider
 local function makeSlider(sec, key, label, min, max, step, fmt, tipText)
@@ -2448,29 +2777,18 @@ local function makeSlider(sec, key, label, min, max, step, fmt, tipText)
 		valueLabel.Text = fmt(S[key])
 	end
 
-	local dragging = false
 	local function update(x)
 		local a = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
 		setSetting(key, math.clamp(snap(min + a * (max - min), min, step), min, max))
 	end
 	hitbox.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
+			live.slider = {
+				update = update,
+				release = function() tween(knob, 0.12, { Size = UDim2.fromOffset(12, 12) }) end,
+			}
 			tween(knob, 0.12, { Size = UDim2.fromOffset(15, 15) })
 			update(input.Position.X)
-		end
-	end)
-	connect(UserInputService.InputChanged, function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-			or input.UserInputType == Enum.UserInputType.Touch) then
-			update(input.Position.X)
-		end
-	end)
-	connect(UserInputService.InputEnded, function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch) then
-			dragging = false
-			tween(knob, 0.12, { Size = UDim2.fromOffset(12, 12) })
 		end
 	end)
 	attachTip(hitbox, tipText)
@@ -2515,6 +2833,7 @@ local function makeSegment(sec, key, label, options, tipText)
 		b.Activated:Connect(function() setSetting(key, opt) end)
 		buttons[opt] = { cell = cell, label = b, stroke = cellStroke }
 	end
+	indexOption(holder, label, tipText)
 	attachTip(group, tipText)
 	local function refresh()
 		for opt, b in pairs(buttons) do
@@ -2577,6 +2896,7 @@ local function makeButton(sec, text, callback, danger, tipText)
 	})
 	styleButton(b, danger)
 	bindClick(b, text, callback, danger)
+	indexOption(b, text, tipText)
 	attachTip(b, tipText)
 	return b
 end
@@ -2642,6 +2962,7 @@ local function makeKeybind(sec, bindName, label, tipText)
 		binding = { name = bindName }
 		for _, fn in ipairs(chipRefreshers) do fn() end
 	end)
+	indexOption(row, label, tipText)
 	attachTip(chip, tipText)
 	table.insert(chipRefreshers, refresh)
 	refresh()
@@ -2658,16 +2979,16 @@ local function makeSwatches(sec, key, label, presets)
 	})
 	local holder = new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5),
-		Size = UDim2.fromOffset(#presets * 26 - 6, 20), BackgroundTransparency = 1, Parent = row,
+		Size = UDim2.fromOffset((#presets + 1) * 22 - 4, 18), BackgroundTransparency = 1, Parent = row,
 	})
 	new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = holder,
 	})
 	local rings = {}
 	for i, preset in ipairs(presets) do
 		local b = new("TextButton", {
-			Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, Size = UDim2.fromOffset(20, 20),
+			Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, Size = UDim2.fromOffset(18, 18),
 			LayoutOrder = i, Parent = holder,
 		})
 		corner(b)
@@ -2677,7 +2998,24 @@ local function makeSwatches(sec, key, label, presets)
 		b.Activated:Connect(function() setSetting(key, i) end)
 		attachTip(b, preset[1])
 	end
+	-- Color libre
+	local custom = new("TextButton", {
+		Text = "+", Font = THEME.Bold, TextSize = 14, TextColor3 = THEME.Text, AutoButtonColor = false,
+		BackgroundColor3 = THEME.Element, Size = UDim2.fromOffset(18, 18), LayoutOrder = #presets + 1, Parent = holder,
+	})
+	corner(custom)
+	local customRing = stroke(custom, WHITE, 2)
+	custom.Activated:Connect(function()
+		local value = S[key]
+		live.openPicker(key, typeof(value) == "Color3" and value or presets[value][2], custom)
+	end)
+	attachTip(custom, "Elige cualquier color")
+	indexOption(row, label, "color")
 	local function refresh()
+		local free = typeof(S[key]) == "Color3"
+		custom.BackgroundColor3 = free and S[key] or THEME.Element
+		custom.Text = free and "" or "+"
+		customRing.Transparency = free and 0 or 0.8
 		for i, ring in ipairs(rings) do
 			ring.Transparency = S[key] == i and 0 or 1
 		end
@@ -2820,10 +3158,12 @@ do
 	makeSlider(sec, "ESPFill", "Relleno", 0, 1, 0.05, function(v) return fmtInt((1 - v) * 100) .. "%" end, "Qué tan sólida se ve la silueta.")
 	makeSlider(sec, "ESPMaxDistance", "Distancia máx.", 50, 1000, 25, fmtStuds)
 
-	makeToggle(sec, "ESPPerf", "Modo rendimiento", "Los objetivos lejanos se actualizan menos. Úsalo si te bajan los FPS.")
+	makeToggle(sec, "ESPPerf", "Modo rendimiento", "Menos siluetas (el resto usa caja) y los lejanos se actualizan menos.")
 
 	sec = makeSection(left, "Colores del ESP")
-	makeToggle(sec, "ESPVisColor", "Color por visibilidad", "Verde: lo tienes a la vista. Rojo: está detrás de una pared. Apágalo para usar los colores de abajo.")
+	makeToggle(sec, "ESPVisColor", "Color por visibilidad", "Un color si lo tienes a la vista y otro si está tapado. Apágalo para usar los de enemigos, aliados y NPCs.")
+	makeSwatches(sec, "ESPVisibleColor", "A la vista", CONFIG.ESP.Palette)
+	makeSwatches(sec, "ESPHiddenColor", "Tapado", CONFIG.ESP.Palette)
 	makeSwatches(sec, "ESPEnemyColor", "Enemigos", CONFIG.ESP.Palette)
 	makeSwatches(sec, "ESPAllyColor", "Aliados", CONFIG.ESP.Palette)
 	makeSwatches(sec, "ESPNPCColor", "NPCs", CONFIG.ESP.Palette)
@@ -2840,6 +3180,7 @@ do
 	makeSlider(sec, "CrosshairSize", "Tamaño", 2, 20, 1, fmtInt)
 	makeSlider(sec, "CrosshairGap", "Separación", 0, 12, 1, fmtInt)
 	makeToggle(sec, "Hitmarker", "Hitmarker", "Marca una X en la mira cada vez que le das a alguien.")
+	makeToggle(sec, "DamageNumbers", "Números de daño", "El daño que haces flota sobre el enemigo.")
 
 	sec = makeSection(right, "HUD")
 	makeToggle(sec, "TargetHUD", "Info del objetivo", "Tarjeta bajo la mira con nombre, vida, distancia y arma del enemigo.")
@@ -2857,21 +3198,6 @@ do
 	makeSlider(sec, "JumpValue", "Altura", 7, 60, 1, fmtStuds)
 	makeToggle(sec, "InfJump", "Salto infinito", "Vuelve a saltar en el aire.")
 	makeToggle(sec, "Noclip", "Noclip", "Atraviesa paredes.")
-
-	if MODULES.Sprint.Available then
-		sec = makeSection(left, "Sprint")
-		makeToggle(sec, "Sprint", "Activar sprint", "Mantén la tecla para correr más rápido.")
-		makeKeybind(sec, "Sprint", "Tecla", "Clic y pulsa la tecla que mantendrás para correr.")
-		makeSlider(sec, "SprintSpeed", "Velocidad", 18, 80, 1, fmtInt)
-	end
-
-	if MODULES.Dash.Available then
-		sec = makeSection(right, "Dash")
-		makeToggle(sec, "Dash", "Activar dash", "Impulso rápido hacia donde te mueves.")
-		makeKeybind(sec, "Dash", "Tecla", "Clic y pulsa la tecla para lanzar el dash. Retroceso la quita.")
-		makeSlider(sec, "DashPower", "Potencia", 40, 200, 5, fmtInt)
-		makeSlider(sec, "DashCooldown", "Enfriamiento", 0.3, 5, 0.1, function(v) return string.format("%.1f s", v) end)
-	end
 
 	if MODULES.Spinbot.Available then
 		sec = makeSection(right, "Spinbot")
@@ -3185,6 +3511,7 @@ do
 	makeSwatches(sec, "Accent", "Color", CONFIG.AccentPresets)
 	makeKeybind(sec, "Menu", "Abrir menú", "Clic y pulsa la tecla que quieras. Esc cancela.")
 	makeSlider(sec, "UIScale", "Tamaño", 0.75, 1.25, 0.05, fmtPct, "Si no cabe en tu pantalla, se encoge solo.")
+	makeButton(sec, "Mover HUD", function() live.startHudEdit() end, nil, "Arrastra el radar, el contador, la marca de agua y la info del objetivo.")
 	makeToggle(sec, "Notifications", "Notificaciones")
 	makeToggle(sec, "ArrayList", "Lista de módulos", "Los módulos activos, arriba a la derecha.")
 
@@ -3197,6 +3524,151 @@ do
 	makeButton(sec, "Apagar todos los módulos", function() panic() end)
 	makeButton(sec, "Restablecer todo", resetAll, true, "Vuelve a los valores por defecto.")
 	makeButton(sec, "Cerrar GrimCat", function() live.cleanup() end, true, "Apaga todo y quita la interfaz.")
+end
+
+----------------------------------------------------------------------
+-- BUSCADOR (en la cabecera)
+----------------------------------------------------------------------
+do
+	local ACCENTS = {
+		["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ñ"] = "n",
+		["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ñ"] = "n",
+	}
+	local function normalize(text)
+		for from, to in pairs(ACCENTS) do text = string.gsub(text, from, to) end
+		return string.lower(text)
+	end
+	for _, item in ipairs(live.index) do
+		item.name = normalize(item.label)
+		item.all = normalize(item.label .. " " .. item.section .. " " .. item.tab .. " " .. item.tip)
+	end
+
+	local box = new("TextBox", {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -52, 0.5, 0), Size = UDim2.fromOffset(220, 30),
+		BackgroundColor3 = THEME.Element, Font = THEME.Font, TextSize = 13, TextColor3 = THEME.Text, Text = "",
+		PlaceholderText = "Buscar opción...", PlaceholderColor3 = THEME.SubText, ClearTextOnFocus = false,
+		TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Parent = header,
+	})
+	corner(box, 10)
+	stroke(box, WHITE).Transparency = 0.85
+	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = box })
+
+	local list = new("Frame", {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -52, 0, TOP - 4), Size = UDim2.fromOffset(300, 0),
+		AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = THEME.Section, BorderSizePixel = 0,
+		Active = true, Visible = false, ZIndex = 30, Parent = main,
+	})
+	corner(list, 10)
+	stroke(list, WHITE).Transparency = 0.8
+	new("UIPadding", {
+		PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
+		PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), Parent = list,
+	})
+	new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+
+	-- Abre la pestaña, baja hasta la opción y la resalta
+	local jump = 0
+	local function goTo(item)
+		box.Text = ""
+		list.Visible = false
+		selectTab(item.tab)
+		jump += 1
+		local token = jump
+		task.spawn(function()
+			local frame = pages[item.tab].frame
+			for _ = 1, 30 do
+				task.wait()
+				if token ~= jump or not item.obj.Parent then return end
+				local goal = frame.AbsolutePosition.Y + frame.AbsoluteSize.Y * 0.3
+				frame.CanvasPosition += Vector2.new(0, (item.obj.AbsolutePosition.Y - goal) * 0.25)
+			end
+		end)
+		local flash = new("Frame", {
+			Position = UDim2.fromOffset(-6, -4), Size = UDim2.new(1, 12, 1, 8), BackgroundColor3 = THEME.Accent,
+			BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 0, Parent = item.obj,
+		})
+		corner(flash, 8)
+		task.delay(0.7, function()
+			tween(flash, 1, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+			task.wait(1.05)
+			flash:Destroy()
+		end)
+	end
+
+	local MAX = 7
+	local rows, results = {}, {}
+	for i = 1, MAX do
+		local row = new("TextButton", {
+			Text = "", AutoButtonColor = false, BackgroundColor3 = THEME.GlassHover, BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 28), LayoutOrder = i, Visible = false, Parent = list,
+		})
+		corner(row, 7)
+		local function text(font, size, color, align)
+			return new("TextLabel", {
+				Font = font, TextSize = size, TextColor3 = color, TextXAlignment = align, Text = "", BackgroundTransparency = 1,
+				TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), Parent = row,
+			})
+		end
+		local name = text(THEME.Medium, 13, THEME.Text, Enum.TextXAlignment.Left)
+		name.Size = UDim2.new(0.55, -8, 1, 0)
+		local where = text(THEME.Font, 11, THEME.SubText, Enum.TextXAlignment.Right)
+		where.Position = UDim2.fromScale(0.55, 0)
+		where.Size = UDim2.new(0.45, -8, 1, 0)
+		row.MouseEnter:Connect(function() row.BackgroundTransparency = 0.7 end)
+		row.MouseLeave:Connect(function() row.BackgroundTransparency = 1 end)
+		row.MouseButton1Down:Connect(function()
+			if results[i] then goTo(results[i]) end
+		end)
+		rows[i] = { button = row, name = name, where = where }
+	end
+	local empty = new("TextLabel", {
+		Text = "Sin resultados", Font = THEME.Font, TextSize = 12, TextColor3 = THEME.SubText, BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 28), LayoutOrder = MAX + 1, Visible = false, Parent = list,
+	})
+
+	local function search()
+		table.clear(results)
+		local query = normalize(box.Text)
+		local words = string.split(query, " ")
+		if string.find(query, "%S") then
+			for i, item in ipairs(live.index) do
+				local ok = true
+				for _, word in ipairs(words) do
+					if not string.find(item.all, word, 1, true) then ok = false break end
+				end
+				if ok then
+					-- Primero lo que empieza así, luego lo que lo contiene y al final sección o descripción
+					local at = string.find(item.name, words[1], 1, true)
+					item.score = (at == 1 and 0 or at and 1000 or 2000) + i
+					table.insert(results, item)
+				end
+			end
+			table.sort(results, function(a, b) return a.score < b.score end)
+			list.Visible = true
+		else
+			list.Visible = false
+		end
+		for i, row in ipairs(rows) do
+			local item = results[i]
+			row.button.Visible = item ~= nil
+			if item then
+				row.name.Text = item.label
+				row.where.Text = item.tab .. " · " .. item.section
+			end
+		end
+		empty.Visible = #results == 0
+	end
+	box:GetPropertyChangedSignal("Text"):Connect(search)
+	box.Focused:Connect(search)
+	box.FocusLost:Connect(function(enter)
+		if enter and results[1] then
+			goTo(results[1])
+			return
+		end
+		task.delay(0.2, function()
+			if not box:IsFocused() then list.Visible = false end
+		end)
+	end)
 end
 
 ----------------------------------------------------------------------
@@ -3399,6 +3871,8 @@ local function setOpen(open)
 
 	isOpen = open
 	tip.Visible = false
+	live.closePicker()
+	if open and hudEdit.on then live.stopHudEdit() end
 	fabStroke.Thickness = open and 2 or 1.5
 	if not open and not main.Visible then return end
 
@@ -3423,11 +3897,134 @@ fab.Activated:Connect(function() setOpen(not isOpen) end)
 closeBtn.Activated:Connect(function() setOpen(false) end)
 
 ----------------------------------------------------------------------
--- TECLADO (solo la tecla del menú y la del dash)
+-- MOVER EL HUD (Config > Interfaz > Mover HUD)
+----------------------------------------------------------------------
+do
+	-- Cada pieza guarda su centro como fracción de la pantalla; false = sitio original
+	local function screenSize()
+		local size = hud.AbsoluteSize
+		return size.X > 50 and size or workspace.CurrentCamera.ViewportSize
+	end
+	local function clampCenter(piece, center)
+		local screen, half = screenSize(), piece.obj.AbsoluteSize / 2
+		return Vector2.new(
+			math.clamp(center.X, half.X, math.max(half.X, screen.X - half.X)),
+			math.clamp(center.Y, half.Y, math.max(half.Y, screen.Y - half.Y))
+		)
+	end
+	local function place(piece, value)
+		local obj = piece.obj
+		if value then
+			local center = clampCenter(piece, value * screenSize())
+			obj.Parent = hud
+			obj.AnchorPoint = Vector2.new(0.5, 0.5)
+			obj.Position = UDim2.fromOffset(center.X, center.Y)
+		else
+			obj.AnchorPoint = piece.anchor
+			obj.Position = piece.position
+			obj.Parent = piece.parent
+		end
+	end
+
+	local grips, dragging = {}, nil
+	for key, piece in pairs(hudEdit.pieces) do
+		local obj = piece.obj
+		piece.anchor, piece.position, piece.parent = obj.AnchorPoint, obj.Position, obj.Parent
+		APPLY[key] = function(value) place(piece, value) end
+
+		local grip = new("TextButton", {
+			Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BackgroundTransparency = 0.9,
+			Visible = false, ZIndex = 60, Parent = hud,
+		})
+		corner(grip, 8)
+		accentGradient(stroke(grip, WHITE, 2))
+		new("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(160, 14),
+			BackgroundTransparency = 1, Font = THEME.Bold, TextSize = 11, TextColor3 = THEME.Text,
+			TextStrokeTransparency = 0.5, Text = piece.name, Parent = grip,
+		})
+		grip.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				local center = obj.AbsolutePosition + obj.AbsoluteSize / 2 - hud.AbsolutePosition
+				dragging = { key = key, piece = piece, offset = center - Vector2.new(input.Position.X, input.Position.Y) }
+			end
+		end)
+		grips[key] = grip
+	end
+	hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		for key, piece in pairs(hudEdit.pieces) do
+			if S[key] then place(piece, S[key]) end
+		end
+	end)
+
+	-- Barra de abajo
+	local bar = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(330, 78),
+		BackgroundColor3 = THEME.Section, BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 61, Parent = hud,
+	})
+	corner(bar, 12)
+	stroke(bar, WHITE).Transparency = 0.8
+	new("TextLabel", {
+		Text = "Arrastra cada pieza a donde quieras", Font = THEME.Medium, TextSize = 13, TextColor3 = THEME.Text2,
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 16), Parent = bar,
+	})
+	local function barButton(text, x, callback)
+		local b = new("TextButton", {
+			Text = text, TextSize = 13, Position = UDim2.fromOffset(x, 36), Size = UDim2.fromOffset(148, 30),
+			Modal = true, -- libera el ratón en primera persona
+			Parent = bar,
+		})
+		styleButton(b)
+		b.Activated:Connect(callback)
+	end
+
+	local function setEditing(on)
+		hudEdit.on = on
+		dragging = nil
+		bar.Visible = on
+		if not on then
+			for _, grip in pairs(grips) do grip.Visible = false end
+		end
+	end
+	live.startHudEdit = function()
+		setOpen(false)
+		setEditing(true)
+	end
+	live.stopHudEdit = function() setEditing(false) end
+
+	barButton("Restablecer", 12, function()
+		for key in pairs(hudEdit.pieces) do setSetting(key, false) end
+	end)
+	barButton("Listo", 170, function() setOpen(true) end)
+
+	connect(UserInputService.InputChanged, function(input)
+		if not dragging then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+		local center = Vector2.new(input.Position.X, input.Position.Y) + dragging.offset
+		setSetting(dragging.key, clampCenter(dragging.piece, center) / screenSize())
+	end)
+	connect(UserInputService.InputEnded, function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = nil
+		end
+	end)
+	connect(RunService.RenderStepped, function()
+		if not hudEdit.on then return end
+		for key, grip in pairs(grips) do
+			local obj = hudEdit.pieces[key].obj
+			local pos = obj.AbsolutePosition - hud.AbsolutePosition
+			grip.Visible = obj.Visible
+			grip.Position = UDim2.fromOffset(pos.X - 4, pos.Y - 4)
+			grip.Size = UDim2.fromOffset(obj.AbsoluteSize.X + 8, obj.AbsoluteSize.Y + 8)
+		end
+	end)
+end
+
+----------------------------------------------------------------------
+-- TECLADO (solo la tecla del menú)
 ----------------------------------------------------------------------
 local ACTIONS = {
 	Menu = function() setOpen(not isOpen) end,
-	Dash = doDash,
 }
 
 connect(UserInputService.InputBegan, function(input, gameProcessed)
@@ -3476,7 +4073,7 @@ end)
 local fps, fpsFrames, fpsTime, uiTime = 60, 0, 0, 0
 
 local function updateWatermark(ping)
-	watermark.Visible = S.Watermark
+	watermark.Visible = S.Watermark or hudEdit.on
 	wmLabel.Text = string.format("%s  |  %d fps  |  %d ms  |  %s", player.DisplayName, fps, ping, clockText())
 end
 
@@ -3505,7 +4102,11 @@ connect(RunService.Heartbeat, function(dt)
 	end
 
 	if isOpen then
-		borderGradient.Rotation = (os.clock() * 60) % 360
+		-- 20 veces por segundo: girarlo obliga a repintar el menú entero
+		if os.clock() >= (live.nextBorder or 0) then
+			live.nextBorder = os.clock() + 0.05
+			borderGradient.Rotation = (os.clock() * 60) % 360
+		end
 		if tip.Visible then
 			local m = UserInputService:GetMouseLocation()
 			tip.Position = UDim2.fromOffset(m.X + 16, m.Y + 12)
@@ -3540,7 +4141,7 @@ local function cleanup()
 	RunService:UnbindFromRenderStep("GrimCat")
 
 	local hum = getHum()
-	local wasSpinning, wasSprinting = S.Spinbot, sprinting
+	local wasSpinning = S.Spinbot
 	-- Volver a los valores por defecto restaura velocidad, gravedad, luz, rayos X, etc.
 	for key, value in pairs(DEFAULTS) do
 		setSetting(key, value, true)
@@ -3548,7 +4149,6 @@ local function cleanup()
 	clearAim()
 	if hum then
 		if wasSpinning then hum.AutoRotate = true end
-		if wasSprinting then hum.WalkSpeed = ORIGINAL.WalkSpeed end
 		if live.spectating and workspace.CurrentCamera then
 			workspace.CurrentCamera.CameraSubject = hum
 		end
