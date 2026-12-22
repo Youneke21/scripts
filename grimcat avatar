@@ -1,0 +1,1875 @@
+--[[
+	VISUALS GUI  (Local)
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local AvatarEditorService = game:GetService("AvatarEditorService")
+
+local jugador = Players.LocalPlayer
+
+-- Conexiones a cosas que viven fuera de la interfaz (se cortan en limpiarTodo)
+local conexiones = {}
+local function conectar(senal, funcion)
+	local conexion = senal:Connect(funcion)
+	table.insert(conexiones, conexion)
+	return conexion
+end
+
+local function desconectarLista(lista)
+	for i = #lista, 1, -1 do
+		lista[i]:Disconnect()
+		lista[i] = nil
+	end
+end
+
+---------------------------------------------------------------------
+-- CONFIGURACION
+---------------------------------------------------------------------
+local TITULO = "VISUALS GUI"
+local TECLA_ABRIR = Enum.KeyCode.K
+local MAX_PRENDAS = 15
+
+local FONDO = Color3.fromRGB(29, 17, 41)
+local FONDO_BARRA = Color3.fromRGB(36, 22, 50)
+local FONDO_FILA = Color3.fromRGB(47, 29, 70)
+local FILA_ENCIMA = Color3.fromRGB(66, 42, 96)
+local LINEA = Color3.fromRGB(80, 53, 112)
+local LILA = Color3.fromRGB(181, 132, 205)
+local TEXTO = Color3.fromRGB(232, 222, 245)
+local TENUE = Color3.fromRGB(128, 100, 156)
+local ROJO = Color3.fromRGB(255, 110, 130)
+local FUENTE = Enum.Font.Arcade -- letra pixelada
+local FUENTE_NORMAL = Enum.Font.GothamMedium
+
+-- Articulos reales del catalogo: { id, tipo, nombre }
+local CUERNOS = {
+	{ 74891470, 8, "FROZEN HORNS (HIELO)" },
+	{ 215718515, 8, "FIERY HORNS (FUEGO)" },
+	{ 1744060292, 8, "POISONED HORNS (TOXICO)" },
+}
+local ALAS = { 126750290878491, 44, "BLACK & WHITE WINGS" }
+-- Tamano de las alas: ancho, alto y fondo (1 = tamano original)
+local ALAS_TAMANO = Vector3.new(2.5, 1.7, 1.5)
+local ALAS_SUBIR = 0.6 -- cuanto se suben, en studs
+local KORBLOX = { 139607718, 31, "KORBLOX (RIGHT LEG)" }
+local HEADLESS = { 134082579, 17, "HEADLESS" }
+
+-- Cada efecto se guarda como atributo del jugador
+local EFECTOS = {
+	{ "FX_Holo", "HOLO" },
+	{ "FX_Portal", "PORTAL EN LOS PIES" },
+	{ "FX_Estrella", "STAR HEAD" },
+	{ "FX_Pierna", "LEFT LEG EFFECT" },
+}
+local ATRIBUTO_COLOR = "FX_Color"
+local COLORES = {
+	{ "Aqua", Color3.fromRGB(70, 255, 215) },
+	{ "Azul", Color3.fromRGB(40, 150, 255) },
+	{ "Morado", Color3.fromRGB(180, 80, 255) },
+	{ "Rojo", Color3.fromRGB(255, 50, 50) },
+	{ "Naranja", Color3.fromRGB(255, 140, 30) },
+	{ "Verde", Color3.fromRGB(110, 255, 60) },
+	{ "Blanco", Color3.fromRGB(235, 245, 255) },
+}
+local COLOR_POR_NOMBRE = {}
+for _, c in ipairs(COLORES) do
+	COLOR_POR_NOMBRE[c[1]] = c[2]
+end
+
+local TA = Enum.AvatarAssetType
+local CATEGORIAS = {
+	{ "TODO", { TA.Shirt, TA.Pants, TA.TShirt, TA.Hat, TA.HairAccessory, TA.FaceAccessory,
+		TA.NeckAccessory, TA.ShoulderAccessory, TA.FrontAccessory, TA.BackAccessory,
+		TA.WaistAccessory, TA.JacketAccessory, TA.SweaterAccessory, TA.ShirtAccessory,
+		TA.TShirtAccessory, TA.PantsAccessory, TA.ShortsAccessory, TA.DressSkirtAccessory } },
+	{ "CAMISAS", { TA.Shirt } },
+	{ "PANTALONES", { TA.Pants } },
+	{ "T-SHIRTS", { TA.TShirt } },
+	{ "ROPA 3D", { TA.JacketAccessory, TA.SweaterAccessory, TA.ShirtAccessory, TA.TShirtAccessory,
+		TA.PantsAccessory, TA.ShortsAccessory, TA.DressSkirtAccessory } },
+	{ "PELO", { TA.HairAccessory } },
+	{ "GORROS", { TA.Hat } },
+	{ "CARA", { TA.FaceAccessory } },
+	{ "CUELLO", { TA.NeckAccessory } },
+	{ "HOMBROS", { TA.ShoulderAccessory } },
+	{ "FRENTE", { TA.FrontAccessory } },
+	{ "ESPALDA", { TA.BackAccessory } },
+	{ "CINTURA", { TA.WaistAccessory } },
+}
+
+---------------------------------------------------------------------
+-- TIPOS DE PRENDA (AssetTypeId de Roblox).
+---------------------------------------------------------------------
+local AT = Enum.AccessoryType
+local CLASICAS = { [2] = "GraphicTShirt", [11] = "Shirt", [12] = "Pants", [18] = "Face" }
+local RIGIDAS = {
+	[8] = AT.Hat, [41] = AT.Hair, [42] = AT.Face, [43] = AT.Neck,
+	[44] = AT.Shoulder, [45] = AT.Front, [46] = AT.Back, [47] = AT.Waist,
+}
+local CAPAS = {
+	[64] = AT.TShirt, [65] = AT.Shirt, [66] = AT.Pants, [67] = AT.Jacket,
+	[68] = AT.Sweater, [69] = AT.Shorts, [70] = AT.LeftShoe, [71] = AT.RightShoe,
+	[72] = AT.DressSkirt, [76] = AT.Eyebrow, [77] = AT.Eyelash,
+}
+
+-- Partes del cuerpo permitidas (solo estas dos)
+local CUERPO_IDS = { [139607718] = "RightLeg", [134082579] = "Head" }
+
+local function construirDescripcion(base, lista, sinBase)
+	local desc = base:Clone()
+	local accesorios = {}
+	if not sinBase then
+		accesorios = desc:GetAccessories(true)
+	end
+
+	local usados, orden = {}, 0
+	for _, acc in ipairs(accesorios) do
+		usados[acc.AssetId] = true
+		orden = math.max(orden, acc.Order or 0)
+	end
+
+	for _, prenda in ipairs(lista) do
+		if CUERPO_IDS[prenda.id] then
+			desc[CUERPO_IDS[prenda.id]] = prenda.id
+		elseif CLASICAS[prenda.tipo] then
+			desc[CLASICAS[prenda.tipo]] = prenda.id
+		elseif not usados[prenda.id] then
+			usados[prenda.id] = true
+			if RIGIDAS[prenda.tipo] then
+				table.insert(accesorios, {
+					AssetId = prenda.id, AccessoryType = RIGIDAS[prenda.tipo], IsLayered = false,
+				})
+			elseif CAPAS[prenda.tipo] then
+				orden = orden + 1
+				table.insert(accesorios, {
+					AssetId = prenda.id, AccessoryType = CAPAS[prenda.tipo], IsLayered = true, Order = orden,
+				})
+			end
+		end
+	end
+
+	desc:SetAccessories(accesorios, true)
+	return desc
+end
+
+---------------------------------------------------------------------
+-- UTILIDADES DE INTERFAZ
+---------------------------------------------------------------------
+local function crear(clase, propiedades, padre)
+	local objeto = Instance.new(clase)
+	for nombre, valor in pairs(propiedades) do
+		objeto[nombre] = valor
+	end
+	objeto.Parent = padre
+	return objeto
+end
+
+local function redondear(objeto, radio)
+	crear("UICorner", { CornerRadius = UDim.new(0, radio) }, objeto)
+end
+
+-- El texto se encoge para caber entero en vez de cortarse con "..."
+local function encajar(etiqueta, minimo)
+	crear("UITextSizeConstraint", { MaxTextSize = etiqueta.TextSize, MinTextSize = minimo or 6 }, etiqueta)
+	etiqueta.TextWrapped = true
+	etiqueta.TextScaled = true
+	return etiqueta
+end
+
+local function borde(objeto, color)
+	return crear("UIStroke", {
+		Color = color or LINEA,
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, objeto)
+end
+
+local function crearTexto(texto, propiedades, padre)
+	local etiqueta = crear("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = FUENTE,
+		Text = texto,
+		TextColor3 = TEXTO,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, nil)
+	for nombre, valor in pairs(propiedades) do
+		etiqueta[nombre] = valor
+	end
+	etiqueta.Parent = padre
+	return etiqueta
+end
+
+local function crearBoton(texto, propiedades, padre)
+	local boton = crear("TextButton", {
+		BackgroundColor3 = FONDO_FILA,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Font = FUENTE,
+		Text = texto,
+		TextColor3 = TEXTO,
+		TextSize = 10,
+	}, nil)
+	for nombre, valor in pairs(propiedades) do
+		boton[nombre] = valor
+	end
+	boton.Parent = padre
+	redondear(boton, 5)
+	local linea = borde(boton)
+	boton.MouseEnter:Connect(function()
+		TweenService:Create(boton, TweenInfo.new(0.12), { BackgroundColor3 = FILA_ENCIMA }):Play()
+	end)
+	boton.MouseLeave:Connect(function()
+		TweenService:Create(boton, TweenInfo.new(0.12), { BackgroundColor3 = FONDO_FILA }):Play()
+	end)
+	return boton, linea
+end
+
+---------------------------------------------------------------------
+-- VENTANA
+---------------------------------------------------------------------
+local ANCHO, ALTO = 420, 400
+
+-- Si quedo una copia anterior (script reiniciado), se quita
+local interfazJugador = jugador:WaitForChild("PlayerGui")
+local guiVieja, fxViejos = interfazJugador:FindFirstChild("VisualsGui"), workspace:FindFirstChild("VisualsFx")
+if guiVieja then
+	guiVieja:Destroy()
+end
+if fxViejos then
+	fxViejos:Destroy()
+end
+
+local gui = crear("ScreenGui", {
+	Name = "VisualsGui",
+	ResetOnSpawn = false,
+	DisplayOrder = 50,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, interfazJugador)
+
+local botonAbrir = crearBoton("V", {
+	Name = "Abrir",
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 12, 0.5, 0),
+	Size = UDim2.fromOffset(44, 44),
+	TextSize = 18,
+	TextColor3 = LILA,
+}, gui)
+
+local ventana = crear("Frame", {
+	Name = "Ventana",
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -250, 0.5, 0),
+	Size = UDim2.fromOffset(ANCHO, ALTO),
+	BackgroundTransparency = 1,
+	Visible = false,
+}, gui)
+
+local cuerpo = crear("Frame", {
+	Name = "Cuerpo",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = FONDO,
+	BackgroundTransparency = 0.04,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Active = true,
+}, ventana)
+redondear(cuerpo, 8)
+borde(cuerpo, Color3.fromRGB(56, 36, 78))
+
+-- Rayita de abajo, como en la referencia
+local rayita = crear("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 1, 9),
+	Size = UDim2.fromOffset(84, 3),
+	BackgroundColor3 = Color3.fromRGB(125, 190, 130),
+	BorderSizePixel = 0,
+}, ventana)
+redondear(rayita, 2)
+
+-- En pantallas chicas la ventana se hace mas baja y estrecha manteniendo el
+-- tamano de la letra; solo se escala si ni asi cabe.
+local ANCHO_MINIMO, ALTO_MINIMO = 380, 280
+local escala = crear("UIScale", {}, ventana)
+local function ajustarPantalla()
+	local tam = gui.AbsoluteSize
+	if tam.X <= 0 or tam.Y <= 0 then
+		return
+	end
+	local libreX, libreY = math.max(tam.X - 24, 1), math.max(tam.Y - 40, 1)
+	local factor = math.clamp(math.min(libreX / ANCHO_MINIMO, libreY / ALTO_MINIMO), 0.4, 1)
+	escala.Scale = factor
+	ventana.Size = UDim2.fromOffset(
+		math.clamp(libreX / factor, ANCHO_MINIMO, ANCHO),
+		math.clamp(libreY / factor, ALTO_MINIMO, ALTO)
+	)
+	if tam.X < 1000 then
+		ventana.AnchorPoint = Vector2.new(0.5, 0.5)
+		ventana.Position = UDim2.fromScale(0.5, 0.5)
+	else
+		ventana.AnchorPoint = Vector2.new(1, 0.5)
+		ventana.Position = UDim2.new(1, -250, 0.5, 0)
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajustarPantalla)
+ajustarPantalla()
+
+-- Barra de titulo
+local barra = crear("Frame", {
+	Name = "Barra",
+	Size = UDim2.new(1, 0, 0, 36),
+	BackgroundColor3 = FONDO_BARRA,
+	BorderSizePixel = 0,
+	Active = true,
+}, cuerpo)
+redondear(barra, 8)
+encajar(crearTexto(TITULO .. " | " .. jugador.DisplayName, {
+	Position = UDim2.fromOffset(14, 0),
+	Size = UDim2.new(1, -90, 1, 0),
+	TextSize = 12,
+}, barra))
+local function iconoBarra(texto, x)
+	return crear("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, x, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundTransparency = 1,
+		Font = FUENTE,
+		Text = texto,
+		TextColor3 = TENUE,
+		TextSize = 12,
+	}, barra)
+end
+local botonCerrar = iconoBarra("X", -6)
+local botonMinimizar = iconoBarra("-", -36)
+
+-- Arrastrar la ventana
+do
+	local arrastre, inicioRaton, inicioVentana
+	barra.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			arrastre, inicioRaton, inicioVentana = input, input.Position, ventana.Position
+		end
+	end)
+	conectar(UserInputService.InputChanged, function(input)
+		if not arrastre then
+			return
+		end
+		if input == arrastre or (input.UserInputType == Enum.UserInputType.MouseMovement
+			and arrastre.UserInputType == Enum.UserInputType.MouseButton1) then
+			local delta = input.Position - inicioRaton
+			ventana.Position = UDim2.new(
+				inicioVentana.X.Scale, inicioVentana.X.Offset + delta.X,
+				inicioVentana.Y.Scale, inicioVentana.Y.Offset + delta.Y
+			)
+		end
+	end)
+	conectar(UserInputService.InputEnded, function(input)
+		if input == arrastre then
+			arrastre = nil
+		end
+	end)
+end
+
+-- Avisos abajo a la derecha
+local avisos = crear("Frame", {
+	Name = "Avisos",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -10, 1, -10),
+	Size = UDim2.new(0, 220, 1, -20),
+	BackgroundTransparency = 1,
+}, gui)
+crear("UIListLayout", {
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	VerticalAlignment = Enum.VerticalAlignment.Bottom,
+}, avisos)
+
+local numeroAviso = 0
+local avisosVivos = {}
+local function avisar(tituloAviso, texto, esError)
+	numeroAviso = numeroAviso + 1
+	local tarjeta = crear("CanvasGroup", {
+		Size = UDim2.new(1, 0, 0, 54),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(24, 28, 30),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		LayoutOrder = numeroAviso,
+	}, avisos)
+	redondear(tarjeta, 9)
+	crear("UIPadding", { PaddingBottom = UDim.new(0, 8) }, tarjeta)
+	crearTexto(esError and "!" or "*", {
+		Size = UDim2.fromOffset(40, 46),
+		TextSize = 18,
+		TextColor3 = esError and ROJO or TEXTO,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, tarjeta)
+	crearTexto(tituloAviso, {
+		Position = UDim2.fromOffset(42, 8),
+		Size = UDim2.new(1, -50, 0, 14),
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+	}, tarjeta)
+	crearTexto(texto, {
+		Position = UDim2.fromOffset(42, 23),
+		Size = UDim2.new(1, -50, 0, 26),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Font = FUENTE_NORMAL,
+		TextSize = 11,
+		TextColor3 = Color3.fromRGB(170, 175, 180),
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	}, tarjeta)
+	table.insert(avisosVivos, tarjeta)
+	if #avisosVivos > 5 then
+		table.remove(avisosVivos, 1):Destroy()
+	end
+	TweenService:Create(tarjeta, TweenInfo.new(0.25), { GroupTransparency = 0 }):Play()
+	task.delay(4, function()
+		TweenService:Create(tarjeta, TweenInfo.new(0.4), { GroupTransparency = 1 }):Play()
+		task.wait(0.45)
+		for i, otra in ipairs(avisosVivos) do
+			if otra == tarjeta then
+				table.remove(avisosVivos, i)
+				break
+			end
+		end
+		tarjeta:Destroy()
+	end)
+end
+
+-- Pestanas
+local filaPestanas = crear("Frame", {
+	Position = UDim2.fromOffset(12, 44),
+	Size = UDim2.new(1, -24, 0, 26),
+	BackgroundTransparency = 1,
+}, cuerpo)
+crear("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 6),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, filaPestanas)
+
+local paginas = {}
+local alAbrirPagina = {}
+
+local function abrirPagina(nombre)
+	for clave, pagina in pairs(paginas) do
+		local activa = clave == nombre
+		pagina.marco.Visible = activa
+		pagina.boton.BackgroundColor3 = activa and LILA or FONDO_BARRA
+		pagina.boton.TextColor3 = activa and Color3.fromRGB(40, 20, 55) or TEXTO
+	end
+	if alAbrirPagina[nombre] then
+		alAbrirPagina[nombre]()
+	end
+end
+
+local function crearPagina(nombre, orden, conLista)
+	local propiedades = {
+		Name = nombre,
+		Position = UDim2.fromOffset(12, 78),
+		Size = UDim2.new(1, -18, 1, -86),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Visible = false,
+	}
+	if conLista then
+		propiedades.ScrollBarThickness = 3
+		propiedades.ScrollBarImageColor3 = LILA
+		propiedades.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		propiedades.CanvasSize = UDim2.new()
+	end
+	local marco = crear(conLista and "ScrollingFrame" or "Frame", propiedades, cuerpo)
+	if conLista then
+		crear("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, marco)
+		crear("UIPadding", {
+			PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 8),
+			PaddingTop = UDim.new(0, 1), PaddingBottom = UDim.new(0, 6),
+		}, marco)
+	end
+	local boton = crear("TextButton", {
+		Size = UDim2.fromOffset(#nombre * 10 + 22, 24),
+		BackgroundColor3 = FONDO_BARRA,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Font = FUENTE,
+		Text = nombre,
+		TextColor3 = TEXTO,
+		TextSize = 10,
+		LayoutOrder = orden,
+	}, filaPestanas)
+	redondear(boton, 12)
+	paginas[nombre] = { marco = marco, boton = boton }
+	boton.Activated:Connect(function()
+		abrirPagina(nombre)
+	end)
+	return marco
+end
+
+local paginaMain = crearPagina("Main", 1, true)
+local paginaVisual = crearPagina("Visual", 2, true)
+local paginaCatalogo = crearPagina("Catalogo", 3, false)
+local paginaPuesto = crearPagina("Puesto", 4, true)
+
+local ordenFila = 0
+local function siguiente()
+	ordenFila = ordenFila + 1
+	return ordenFila
+end
+
+local function crearSeccion(texto, padre, sinLinea)
+	local caja = crear("Frame", {
+		Size = UDim2.new(1, 0, 0, sinLinea and 18 or 30),
+		BackgroundTransparency = 1,
+		LayoutOrder = siguiente(),
+	}, padre)
+	if not sinLinea then
+		crear("Frame", {
+			Position = UDim2.fromOffset(2, 6),
+			Size = UDim2.new(0.8, 0, 0, 1),
+			BackgroundColor3 = TENUE,
+			BackgroundTransparency = 0.4,
+			BorderSizePixel = 0,
+		}, caja)
+	end
+	crearTexto(texto, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 4, 1, 0),
+		Size = UDim2.new(1, -4, 0, 16),
+		TextColor3 = TENUE,
+	}, caja)
+end
+
+-- Fila con texto a la izquierda y estado a la derecha.
+-- estado() devuelve true/false; sin estado siempre pone "button".
+local filasConEstado = {}
+local function crearFila(texto, padre, accion, estado)
+	local boton, linea = crearBoton("", {
+		Name = texto,
+		Size = UDim2.new(1, 0, 0, 28),
+		LayoutOrder = siguiente(),
+	}, padre)
+	local izquierda = encajar(crearTexto(texto, {
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -90, 1, 0),
+	}, boton))
+	local derecha = crearTexto("button", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 0),
+		Size = UDim2.new(0, 70, 1, 0),
+		TextColor3 = LINEA,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, boton)
+	boton.Activated:Connect(accion)
+	if estado then
+		table.insert(filasConEstado, function()
+			local activo = estado()
+			derecha.Text = activo and "ON" or "button"
+			derecha.TextColor3 = activo and LILA or LINEA
+			linea.Color = activo and LILA or LINEA
+		end)
+	end
+	return boton, izquierda
+end
+
+local function refrescarFilas()
+	for _, refrescar in ipairs(filasConEstado) do
+		refrescar()
+	end
+end
+
+---------------------------------------------------------------------
+-- EFECTOS
+---------------------------------------------------------------------
+local TEX = "rbxasset://textures/particles/"
+local carpetaFx = crear("Folder", { Name = "VisualsFx" }, workspace)
+local activo -- efectos dibujados ahora mismo, o nil si no hay ninguno
+
+local function parteInvisible(tamano, padre)
+	return crear("Part", {
+		Size = tamano,
+		Transparency = 1,
+		Anchored = true,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, padre)
+end
+
+-- Pieza que sigue al jugador (en los pies o la cabeza) y va girando
+local function crearSoporte(fx, ancla, desfase, giro, tamano)
+	local parte = parteInvisible(tamano or Vector3.new(0.2, 0.2, 0.2), fx.carpeta)
+	table.insert(fx[ancla], { parte = parte, desfase = desfase, giro = giro })
+	return parte
+end
+
+-- Arco de luz: transparente en la cola y brillante en la cabeza
+local function crearArco(parte, radio, inicio, grados, ancho, color, textura)
+	local vuelta = math.rad(grados)
+	local function punto(angulo)
+		return crear("Attachment", {
+			CFrame = CFrame.fromMatrix(
+				Vector3.new(math.cos(angulo) * radio, 0, math.sin(angulo) * radio),
+				Vector3.new(-math.sin(angulo), 0, math.cos(angulo)),
+				Vector3.new(0, 1, 0)
+			),
+		}, parte)
+	end
+	local a = math.rad(inicio)
+	local curva = 4 / 3 * math.tan(vuelta / 4) * radio
+	return crear("Beam", {
+		Attachment0 = punto(a),
+		Attachment1 = punto(a + vuelta),
+		CurveSize0 = curva,
+		CurveSize1 = curva,
+		Segments = 24,
+		Width0 = ancho * 0.2,
+		Width1 = ancho,
+		FaceCamera = true,
+		Color = ColorSequence.new(color, color:Lerp(Color3.new(1, 1, 1), 0.45)),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.75, 0.15),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 2,
+		Texture = textura or "",
+		TextureMode = Enum.TextureMode.Stretch,
+		TextureLength = 1,
+		TextureSpeed = textura and 0.6 or 0,
+	}, parte)
+end
+
+local function crearAnillo(parte, radio, arcos, ancho, color, textura)
+	for i = 0, arcos - 1 do
+		crearArco(parte, radio, i * 360 / arcos, 360 / arcos * 0.95, ancho, color, textura)
+	end
+end
+
+-- Particula tumbada en el suelo que gira sobre si misma
+local function crearDisco(parte, textura, tamano, color, ritmo, vida, crece)
+	crear("ParticleEmitter", {
+		Texture = textura,
+		Color = ColorSequence.new(color),
+		Size = crece and NumberSequence.new(tamano * 0.25, tamano) or NumberSequence.new(tamano),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(vida),
+		Rate = ritmo,
+		Speed = NumberRange.new(0.01),
+		SpreadAngle = Vector2.new(0, 0),
+		EmissionDirection = Enum.NormalId.Top,
+		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		LockedToPart = true,
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(90, 160),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 2,
+	}, parte)
+end
+
+local function crearChispas(parte, color, ritmo, tamano, subida)
+	crear("ParticleEmitter", {
+		Texture = TEX .. "sparkles_main.dds",
+		Color = ColorSequence.new(Color3.new(1, 1, 1), color),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.3, tamano),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Lifetime = NumberRange.new(0.6, 1.3),
+		Rate = ritmo,
+		Speed = NumberRange.new(subida * 0.5, subida),
+		SpreadAngle = Vector2.new(10, 10),
+		RotSpeed = NumberRange.new(-90, 90),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 2,
+	}, parte)
+end
+
+local DIBUJAR = {}
+
+DIBUJAR.FX_Portal = function(fx, color)
+	local claro = color:Lerp(Color3.new(1, 1, 1), 0.3)
+	local humo = TEX .. "smoke_main.dds"
+	crearAnillo(crearSoporte(fx, "pies", CFrame.new(0, 0.12, 0), 1.6), 5.2, 3, 0.9, color, humo)
+	crearAnillo(crearSoporte(fx, "pies", CFrame.new(0, 0.1, 0), 2.3), 4.7, 3, 0.14, claro)
+	crearAnillo(crearSoporte(fx, "pies", CFrame.new(0, 0.16, 0), -1.9), 3.9, 3, 0.7, color, humo)
+	crearAnillo(crearSoporte(fx, "pies", CFrame.new(0, 0.14, 0), 3), 3.2, 4, 0.12, claro)
+	crearAnillo(crearSoporte(fx, "pies", CFrame.new(0, 0.1, 0), -2.6), 2.2, 3, 0.45, color, humo)
+
+	local suelo = crearSoporte(fx, "pies", CFrame.new(0, 0.1, 0), 0)
+	crearDisco(suelo, TEX .. "forcefield_vortex_main.dds", 6, color, 4, 1.6, false)
+	crearDisco(suelo, TEX .. "explosion01_shockwave_main.dds", 8, color, 1.2, 1.8, true)
+	crearChispas(crearSoporte(fx, "pies", CFrame.new(0, 0.2, 0), 0, Vector3.new(8, 0.2, 8)), color, 9, 0.35, 2.5)
+	crear("PointLight", { Color = color, Range = 14, Brightness = 1.6 }, suelo)
+end
+
+DIBUJAR.FX_Holo = function(fx, color)
+	local claro = color:Lerp(Color3.new(1, 1, 1), 0.4)
+	local uno = crearSoporte(fx, "cabeza", CFrame.new(0, 0.9, 0) * CFrame.Angles(math.rad(9), 0, math.rad(5)), 2)
+	crearAnillo(uno, 2.7, 3, 0.4, color, TEX .. "smoke_main.dds")
+	crearAnillo(uno, 2.75, 3, 0.1, claro)
+	local dos = crearSoporte(fx, "cabeza", CFrame.new(0, 1.1, 0) * CFrame.Angles(math.rad(-7), 0, math.rad(-8)), -2.7)
+	crearAnillo(dos, 2.3, 3, 0.1, claro)
+
+	-- Destello que da vueltas con el anillo
+	local destello = crear("Attachment", { Position = Vector3.new(2.7, 0, 0) }, uno)
+	crear("ParticleEmitter", {
+		Texture = TEX .. "sparkles_main.dds",
+		Color = ColorSequence.new(claro),
+		Size = NumberSequence.new(1.3, 0.2),
+		Transparency = NumberSequence.new(0, 1),
+		Lifetime = NumberRange.new(0.35),
+		Rate = 22,
+		Speed = NumberRange.new(0),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 3,
+	}, destello)
+end
+
+DIBUJAR.FX_Estrella = function(fx, color)
+	local centro = crearSoporte(fx, "cabeza", CFrame.new(0, 1.9, 0), 0)
+	local function estrella(textura, tamano, tono, giro)
+		crear("ParticleEmitter", {
+			Texture = textura,
+			Color = ColorSequence.new(tono),
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, tamano * 0.7),
+				NumberSequenceKeypoint.new(0.5, tamano),
+				NumberSequenceKeypoint.new(1, tamano * 0.7),
+			}),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.5, 0.1),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Lifetime = NumberRange.new(1),
+			Rate = 4,
+			Speed = NumberRange.new(0),
+			RotSpeed = NumberRange.new(giro),
+			LockedToPart = true,
+			LightEmission = 1,
+			LightInfluence = 0,
+			Brightness = 3,
+		}, centro)
+	end
+	estrella(TEX .. "sparkles_main.dds", 2.6, color, 40)
+	estrella(TEX .. "sparkles_main.dds", 1.3, Color3.new(1, 1, 1), -60)
+	estrella(TEX .. "explosion01_implosion_main.dds", 2.2, color, 0)
+	crearChispas(crearSoporte(fx, "cabeza", CFrame.new(0, 1.9, 0), 0, Vector3.new(2.4, 1.4, 2.4)), color, 7, 0.3, 0.6)
+	crear("PointLight", { Color = color, Range = 9, Brightness = 1.5 }, centro)
+end
+
+DIBUJAR.FX_Pierna = function(fx, color, personaje)
+	for _, nombre in ipairs({ "Left Leg", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" }) do
+		local pierna = personaje:FindFirstChild(nombre)
+		if pierna then
+			-- Funda negra un poco mas grande, con energia moviendose por encima
+			local funda = crear("Part", {
+				Size = pierna.Size * 1.05,
+				CFrame = pierna.CFrame,
+				Color = Color3.fromRGB(4, 6, 12),
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CanTouch = false,
+				CanQuery = false,
+				Massless = true,
+				CastShadow = false,
+			}, nil)
+			crear("Weld", { Part0 = pierna, Part1 = funda }, funda)
+			for _, cara in ipairs({ "Front", "Back", "Left", "Right" }) do
+				for capa = 1, 2 do
+					local textura = crear("Texture", {
+						Texture = TEX .. "smoke_main.dds",
+						Face = Enum.NormalId[cara],
+						Color3 = capa == 1 and color or color:Lerp(Color3.new(1, 1, 1), 0.5),
+						Transparency = capa == 1 and 0.15 or 0.5,
+						StudsPerTileU = capa == 1 and 1.1 or 0.6,
+						StudsPerTileV = fx.capas[capa].largo,
+					}, funda)
+					table.insert(fx.capas[capa].texturas, textura)
+				end
+			end
+			crearChispas(funda, color, 5, 0.25, 0.8)
+			funda.Parent = fx.carpeta
+		end
+	end
+end
+
+-- Un cuadro de animacion. Solo mueve cosas: las medidas ya estan calculadas.
+local function animar()
+	local fx = activo
+	local t = os.clock()
+
+	if #fx.pies > 0 then
+		local base = CFrame.new(fx.raiz.Position - fx.alturaPies)
+		for _, s in ipairs(fx.pies) do
+			local cf = base * s.desfase
+			s.parte.CFrame = s.giro ~= 0 and cf * CFrame.Angles(0, t * s.giro, 0) or cf
+		end
+	end
+	if #fx.cabeza > 0 then
+		local base = CFrame.new(fx.parteCabeza.Position)
+		for _, s in ipairs(fx.cabeza) do
+			local cf = base * s.desfase
+			s.parte.CFrame = s.giro ~= 0 and cf * CFrame.Angles(0, t * s.giro, 0) or cf
+		end
+	end
+	for _, capa in ipairs(fx.capas) do
+		if #capa.texturas > 0 then
+			local v = t * capa.velocidad % capa.largo
+			local u = math.sin(t * capa.velocidad) * 0.2
+			for _, textura in ipairs(capa.texturas) do
+				textura.OffsetStudsV = v
+				textura.OffsetStudsU = u
+			end
+		end
+	end
+end
+
+local function borrarFx()
+	local fx = activo
+	if fx then
+		activo = nil
+		desconectarLista(fx.conexiones)
+		fx.carpeta:Destroy()
+	end
+end
+
+local function dibujarFx()
+	borrarFx()
+	local personaje = jugador.Character
+	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
+	local cabeza = personaje and personaje:FindFirstChild("Head")
+	if not raiz or not cabeza then
+		return
+	end
+
+	local elegidos = {}
+	for _, efecto in ipairs(EFECTOS) do
+		if jugador:GetAttribute(efecto[1]) then
+			table.insert(elegidos, efecto[1])
+		end
+	end
+	if #elegidos == 0 then
+		return -- sin efectos no queda nada corriendo en RenderStepped
+	end
+
+	local fx = {
+		carpeta = crear("Folder", { Name = jugador.Name }, carpetaFx),
+		conexiones = {},
+		pies = {}, cabeza = {}, -- soportes que siguen a cada parte
+		capas = {
+			{ velocidad = 0.5, largo = 1.9, texturas = {} },
+			{ velocidad = 1.1, largo = 1.1, texturas = {} },
+		},
+		raiz = raiz, parteCabeza = cabeza,
+	}
+	activo = fx
+
+	-- La altura de los pies solo se recalcula si cambia el tamano del cuerpo
+	local humanoide = personaje:FindFirstChildOfClass("Humanoid")
+	local piernaR6 = personaje:FindFirstChild("Left Leg")
+	local function medir()
+		fx.alturaPies = Vector3.new(0, raiz.Size.Y / 2
+			+ (piernaR6 and piernaR6.Size.Y or 0)
+			+ (humanoide and humanoide.HipHeight or 0), 0)
+	end
+	medir()
+	table.insert(fx.conexiones, raiz:GetPropertyChangedSignal("Size"):Connect(medir))
+	if humanoide then
+		table.insert(fx.conexiones, humanoide:GetPropertyChangedSignal("HipHeight"):Connect(medir))
+	end
+
+	local color = COLOR_POR_NOMBRE[jugador:GetAttribute(ATRIBUTO_COLOR) or ""] or COLORES[1][2]
+	for _, nombre in ipairs(elegidos) do
+		DIBUJAR[nombre](fx, color, personaje)
+	end
+	animar()
+	table.insert(fx.conexiones, RunService.RenderStepped:Connect(animar))
+end
+
+-- Junta varios cambios seguidos en un solo dibujado
+local fxPendiente = false
+local function pedirFx()
+	if fxPendiente then
+		return
+	end
+	fxPendiente = true
+	task.delay(0.1, function()
+		fxPendiente = false
+		if gui.Parent then
+			dibujarFx()
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- ALAS GRANDES
+---------------------------------------------------------------------
+local function idMalla(mango)
+	local malla = mango:IsA("MeshPart") and mango or mango:FindFirstChildOfClass("SpecialMesh")
+	return malla and string.match(malla.MeshId, "%d+"), malla
+end
+
+-- Averigua que malla usan las alas, para reconocerlas en el personaje.
+-- Devuelve nil si Roblox falla; la siguiente llamada lo vuelve a intentar.
+local mallaAlas
+local consultaAlas -- consulta en curso, compartida por quien pregunte a la vez
+
+local function consultarMallaAlas()
+	local modelo
+	local ok, resultado = pcall(function()
+		local desc = Instance.new("HumanoidDescription")
+		desc:SetAccessories({
+			{ AssetId = ALAS[1], AccessoryType = RIGIDAS[ALAS[2]], IsLayered = false },
+		}, true)
+		modelo = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+		local accesorio = modelo:FindFirstChildOfClass("Accessory")
+		local mango = accesorio and accesorio:FindFirstChild("Handle")
+		return mango and (idMalla(mango))
+	end)
+	if modelo then
+		modelo:Destroy()
+	end
+	return ok and resultado or nil
+end
+
+local function obtenerMallaAlas()
+	if mallaAlas then
+		return mallaAlas
+	end
+	if not consultaAlas then
+		local consulta = { lista = false }
+		consultaAlas = consulta
+		task.spawn(function()
+			for intento = 1, 3 do
+				local id = consultarMallaAlas()
+				if id then
+					mallaAlas = id
+					break
+				elseif intento < 3 then
+					task.wait(intento)
+				end
+			end
+			consulta.lista = true
+			if consultaAlas == consulta then
+				consultaAlas = nil
+			end
+		end)
+	end
+
+	-- Se espera con limite: si la consulta se cuelga, se suelta para reintentar
+	local consulta = consultaAlas
+	local limite = os.clock() + 20
+	while consulta and not consulta.lista and os.clock() < limite do
+		task.wait(0.1)
+	end
+	if consulta and not consulta.lista and consultaAlas == consulta then
+		consultaAlas = nil
+	end
+	return mallaAlas
+end
+
+local function agrandarSiSonAlas(accesorio)
+	local mango = accesorio:WaitForChild("Handle", 5)
+	if not mango then
+		return
+	end
+	local id, malla = idMalla(mango)
+	if not id or mango:GetAttribute("AlasGrandes") or id ~= obtenerMallaAlas() then
+		return
+	end
+	-- La union con el cuerpo puede llegar un poco despues que la pieza
+	local union
+	for _ = 1, 50 do
+		if not accesorio.Parent then
+			return -- se quito mientras esperabamos
+		end
+		union = mango:FindFirstChildOfClass("Weld")
+		if union and union.Part0 and union.Part1 then
+			break
+		end
+		union = nil
+		task.wait(0.1)
+	end
+	if not union or mango:GetAttribute("AlasGrandes") then
+		return
+	end
+	mango:SetAttribute("AlasGrandes", true)
+
+	if malla == mango then
+		mango.Size = mango.Size * ALAS_TAMANO
+	else
+		malla.Scale = malla.Scale * ALAS_TAMANO
+	end
+	-- El punto de agarre crece igual, para que sigan pegadas a la espalda
+	local subir = CFrame.new(0, ALAS_SUBIR, 0)
+	if union.Part0 == mango then
+		union.C0 = CFrame.new(union.C0.Position * ALAS_TAMANO) * union.C0.Rotation
+		union.C1 = subir * union.C1
+	else
+		union.C1 = CFrame.new(union.C1.Position * ALAS_TAMANO) * union.C1.Rotation
+		union.C0 = subir * union.C0
+	end
+end
+
+---------------------------------------------------------------------
+-- PERSONAJE: conexiones que se cortan al morir o reaparecer
+---------------------------------------------------------------------
+local conexionesPersonaje = {}
+
+local function soltarPersonaje()
+	desconectarLista(conexionesPersonaje)
+	borrarFx()
+end
+
+local function vigilarPersonaje(personaje)
+	soltarPersonaje()
+	local function cambioParte(hijo)
+		if hijo:IsA("BasePart") then
+			pedirFx()
+		end
+	end
+	table.insert(conexionesPersonaje, personaje.ChildAdded:Connect(function(hijo)
+		cambioParte(hijo)
+		if hijo:IsA("Accessory") then
+			agrandarSiSonAlas(hijo)
+		end
+	end))
+	table.insert(conexionesPersonaje, personaje.ChildRemoved:Connect(cambioParte))
+	for _, hijo in ipairs(personaje:GetChildren()) do
+		if hijo:IsA("Accessory") then
+			task.spawn(agrandarSiSonAlas, hijo)
+		end
+	end
+	pedirFx()
+end
+
+local function ponerAtributo(nombre, valor)
+	jugador:SetAttribute(nombre, valor)
+	pedirFx()
+	refrescarFilas()
+end
+
+---------------------------------------------------------------------
+-- ROPA
+---------------------------------------------------------------------
+local puestas = {} -- { id, tipo, nombre }
+local sinBase = false
+local descripcionBase
+local infoCache = {}
+local alCambiarRopa = { refrescarFilas }
+
+local function estaPuesta(id)
+	for indice, prenda in ipairs(puestas) do
+		if prenda.id == id then
+			return indice
+		end
+	end
+	return nil
+end
+
+local function esPrendaPlana(objeto)
+	return objeto:IsA("Shirt") or objeto:IsA("Pants")
+		or objeto:IsA("ShirtGraphic") or objeto:IsA("CharacterMesh")
+end
+
+-- Oculta una pieza y luego le devuelve la transparencia que tenia
+local function ocultar(objeto, esconder)
+	local original = objeto:GetAttribute("VisualsOriginal")
+	if esconder and original == nil then
+		objeto:SetAttribute("VisualsOriginal", objeto.Transparency)
+		objeto.Transparency = 1
+	elseif not esconder and original ~= nil then
+		objeto.Transparency = original
+		objeto:SetAttribute("VisualsOriginal", nil)
+	end
+end
+
+-- Pasa la ropa del maniqui a tu personaje
+local function copiarManiqui(maniqui, personaje, humanoide)
+	for _, hijo in ipairs(personaje:GetChildren()) do
+		if hijo:IsA("Accessory") or esPrendaPlana(hijo) then
+			hijo:Destroy()
+		end
+	end
+
+	-- Puntos de anclaje del cuerpo, por nombre
+	local anclajes = {}
+	for _, parte in ipairs(personaje:GetChildren()) do
+		if parte:IsA("BasePart") then
+			for _, adjunto in ipairs(parte:GetChildren()) do
+				if adjunto:IsA("Attachment") then
+					anclajes[adjunto.Name] = adjunto
+				end
+			end
+		end
+	end
+
+	for _, hijo in ipairs(maniqui:GetChildren()) do
+		if esPrendaPlana(hijo) then
+			hijo.Parent = personaje
+		elseif hijo:IsA("Accessory") then
+			local mango = hijo:FindFirstChild("Handle")
+			if mango then
+				for _, objeto in ipairs(mango:GetChildren()) do
+					if objeto:IsA("Weld") then
+						objeto:Destroy()
+					end
+				end
+				mango.Anchored = false
+				mango.CanCollide = false
+				mango.Massless = true
+				for _, adjunto in ipairs(mango:GetChildren()) do
+					local destino = adjunto:IsA("Attachment") and anclajes[adjunto.Name]
+					if destino then
+						mango.CFrame = destino.WorldCFrame * adjunto.CFrame:Inverse()
+						local union = Instance.new("Weld")
+						union.Name = "AccessoryWeld"
+						union.Part0 = mango
+						union.Part1 = destino.Parent
+						union.C0 = adjunto.CFrame
+						union.C1 = destino.CFrame
+						union.Parent = mango
+						break
+					end
+				end
+				hijo.Parent = personaje
+			end
+		end
+	end
+
+	local cabeza, cabezaNueva = personaje:FindFirstChild("Head"), maniqui:FindFirstChild("Head")
+	local cara = cabeza and cabeza:FindFirstChildOfClass("Decal")
+	local caraNueva = cabezaNueva and cabezaNueva:FindFirstChildOfClass("Decal")
+	if cara and caraNueva then
+		cara.Texture = caraNueva.Texture
+	end
+
+	-- Headless: esconde la cabeza. Korblox en R15: pone la pierna encima.
+	local sinCabeza = estaPuesta(HEADLESS[1]) ~= nil
+	if cabeza then
+		ocultar(cabeza, sinCabeza)
+	end
+	if cara then
+		ocultar(cara, sinCabeza)
+	end
+	local piernaVieja = personaje:FindFirstChild("KorbloxLocal")
+	if piernaVieja then
+		piernaVieja:Destroy()
+	end
+	if humanoide.RigType == Enum.HumanoidRigType.R15 then
+		local conKorblox = estaPuesta(KORBLOX[1]) ~= nil
+		local modelo = conKorblox and crear("Model", { Name = "KorbloxLocal" }, nil)
+		for _, nombre in ipairs({ "RightUpperLeg", "RightLowerLeg", "RightFoot" }) do
+			local vieja, nueva = personaje:FindFirstChild(nombre), maniqui:FindFirstChild(nombre)
+			if vieja then
+				ocultar(vieja, conKorblox)
+			end
+			if modelo and vieja and nueva then
+				local copia = nueva:Clone()
+				for _, objeto in ipairs(copia:GetChildren()) do
+					if objeto:IsA("JointInstance") or objeto:IsA("Constraint") then
+						objeto:Destroy()
+					end
+				end
+				copia.Anchored = false
+				copia.CanCollide = false
+				copia.Massless = true
+				copia.CFrame = vieja.CFrame
+				crear("Weld", { Part0 = vieja, Part1 = copia }, copia)
+				copia.Parent = modelo
+			end
+		end
+		if modelo then
+			modelo.Parent = personaje
+		end
+	end
+end
+
+-- Viste a tu personaje solo en tu pantalla. Devuelve true si llego a aplicarse;
+-- false si no hay personaje vivo (al reaparecer se vuelve a llamar).
+local function aplicarLocal()
+	local personaje = jugador.Character
+	local humanoide = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	if not humanoide or humanoide.Health <= 0 then
+		return false
+	end
+
+	if not descripcionBase then
+		local ok, desc = pcall(function()
+			return Players:GetHumanoidDescriptionFromUserIdAsync(jugador.UserId)
+		end)
+		descripcionBase = ok and desc or humanoide:GetAppliedDescription()
+	end
+
+	local desc = construirDescripcion(descripcionBase, puestas, sinBase)
+	local maniqui = Players:CreateHumanoidModelFromDescriptionAsync(desc, humanoide.RigType)
+	desc:Destroy()
+
+	-- Puede que hayas reaparecido mientras Roblox respondia
+	local vigente = jugador.Character == personaje and personaje.Parent ~= nil
+	local ok, fallo = true, nil
+	if vigente then
+		ok, fallo = pcall(copiarManiqui, maniqui, personaje, humanoide)
+	end
+	maniqui:Destroy() -- siempre, aunque algo falle
+	if not ok then
+		error(fallo, 0)
+	end
+	return vigente
+end
+
+-- Si pulsas muchas prendas seguidas solo se aplica el ultimo estado
+local aplicando, pendiente = false, false
+local function aplicarRopa()
+	for _, aviso in ipairs(alCambiarRopa) do
+		aviso()
+	end
+
+	pendiente = true
+	if aplicando then
+		return
+	end
+	aplicando = true
+	task.spawn(function()
+		while pendiente do
+			pendiente = false
+			local ok, resultado = pcall(aplicarLocal)
+			if not ok then
+				avisar("Error", tostring(resultado), true)
+			elseif resultado then
+				avisar("Listo", "Avatar actualizado (solo lo ves tu)")
+			end
+			task.wait(0.3)
+		end
+		aplicando = false
+	end)
+end
+
+local function obtenerInfo(id)
+	if infoCache[id] then
+		return infoCache[id]
+	end
+	local ok, info = pcall(function()
+		return MarketplaceService:GetProductInfoAsync(id, Enum.InfoType.Asset)
+	end)
+	if ok and info then
+		infoCache[id] = info
+		return info
+	end
+	return nil
+end
+
+local function quitarPrenda(id)
+	local indice = estaPuesta(id)
+	if indice then
+		table.remove(puestas, indice)
+		aplicarRopa()
+	end
+end
+
+local cargandoPrenda = {}
+local function ponerPrenda(id)
+	if cargandoPrenda[id] then
+		return
+	end
+	if estaPuesta(id) then
+		avisar("Ya la llevas", "Esa prenda ya esta puesta")
+		return
+	end
+	cargandoPrenda[id] = true
+	local info = obtenerInfo(id)
+	cargandoPrenda[id] = nil
+
+	if not info then
+		avisar("Error", "Ese ID no existe o Roblox no respondio", true)
+		return
+	end
+	local tipo = info.AssetTypeId
+	if not (CLASICAS[tipo] or RIGIDAS[tipo] or CAPAS[tipo] or CUERPO_IDS[id]) then
+		avisar("Error", tostring(info.Name) .. " no es ropa ni accesorio", true)
+		return
+	end
+
+	-- Las prendas clasicas ocupan un hueco unico: la nueva reemplaza a la vieja
+	if CLASICAS[tipo] then
+		for i = #puestas, 1, -1 do
+			if puestas[i].tipo == tipo then
+				table.remove(puestas, i)
+			end
+		end
+	end
+	if #puestas >= MAX_PRENDAS then
+		avisar("Error", "Maximo " .. MAX_PRENDAS .. " prendas. Quita alguna en Puesto", true)
+		return
+	end
+
+	table.insert(puestas, { id = id, tipo = tipo, nombre = tostring(info.Name) })
+	avisar("Equipado", tostring(info.Name))
+	aplicarRopa()
+end
+
+---------------------------------------------------------------------
+-- VISUALES FIJOS (cuernos, alas, korblox, headless)
+---------------------------------------------------------------------
+local function sacarDeLista(id)
+	local indice = estaPuesta(id)
+	if indice then
+		table.remove(puestas, indice)
+	end
+	return indice ~= nil
+end
+
+local function meterEnLista(articulo)
+	if estaPuesta(articulo[1]) then
+		return true
+	end
+	if #puestas >= MAX_PRENDAS then
+		avisar("Error", "Maximo " .. MAX_PRENDAS .. " prendas. Quita alguna en Puesto", true)
+		return false
+	end
+	table.insert(puestas, { id = articulo[1], tipo = articulo[2], nombre = articulo[3] })
+	return true
+end
+
+local function esCuerno(articulo)
+	for _, cuerno in ipairs(CUERNOS) do
+		if cuerno == articulo then
+			return true
+		end
+	end
+	return false
+end
+
+local function alternarArticulo(articulo)
+	if sacarDeLista(articulo[1]) then
+		aplicarRopa()
+		return
+	end
+	if esCuerno(articulo) then
+		for _, cuerno in ipairs(CUERNOS) do
+			sacarDeLista(cuerno[1])
+		end
+	end
+	if meterEnLista(articulo) then
+		avisar("Equipado", articulo[3])
+		aplicarRopa()
+	end
+end
+
+local function aplicarTodo()
+	local tieneCuernos = false
+	for _, cuerno in ipairs(CUERNOS) do
+		tieneCuernos = tieneCuernos or estaPuesta(cuerno[1]) ~= nil
+	end
+	if not tieneCuernos then
+		meterEnLista(CUERNOS[1])
+	end
+	meterEnLista(ALAS)
+	meterEnLista(KORBLOX)
+	for _, efecto in ipairs(EFECTOS) do
+		-- La estrella taparia la llama que ya traen los cuernos
+		if efecto[1] ~= "FX_Estrella" then
+			ponerAtributo(efecto[1], true)
+		end
+	end
+	avisar("Visuals", "Todos los efectos aplicados!")
+	aplicarRopa()
+end
+
+local function quitarVisuales()
+	for _, efecto in ipairs(EFECTOS) do
+		ponerAtributo(efecto[1], nil)
+	end
+	for _, cuerno in ipairs(CUERNOS) do
+		sacarDeLista(cuerno[1])
+	end
+	sacarDeLista(ALAS[1])
+	sacarDeLista(KORBLOX[1])
+	sacarDeLista(HEADLESS[1])
+	aplicarRopa()
+end
+
+---------------------------------------------------------------------
+-- PAGINA: CATALOGO
+---------------------------------------------------------------------
+local cajaBuscar = crear("TextBox", {
+	Position = UDim2.fromOffset(1, 1),
+	Size = UDim2.new(1, -100, 0, 28),
+	BackgroundColor3 = FONDO_FILA,
+	BorderSizePixel = 0,
+	ClearTextOnFocus = false,
+	Font = FUENTE_NORMAL,
+	PlaceholderText = "buscar en el catalogo...",
+	PlaceholderColor3 = TENUE,
+	Text = "",
+	TextColor3 = TEXTO,
+	TextSize = 13,
+}, paginaCatalogo)
+redondear(cajaBuscar, 5)
+borde(cajaBuscar)
+
+local botonBuscar = crearBoton("BUSCAR", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -7, 0, 1),
+	Size = UDim2.fromOffset(84, 28),
+}, paginaCatalogo)
+
+local filaCategorias = crear("ScrollingFrame", {
+	Position = UDim2.fromOffset(0, 36),
+	Size = UDim2.new(1, -6, 0, 32),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = LILA,
+	ScrollingDirection = Enum.ScrollingDirection.X,
+	AutomaticCanvasSize = Enum.AutomaticSize.X,
+	CanvasSize = UDim2.new(),
+}, paginaCatalogo)
+crear("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 6),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, filaCategorias)
+crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, filaCategorias)
+
+local rejilla = crear("ScrollingFrame", {
+	Position = UDim2.fromOffset(0, 72),
+	Size = UDim2.new(1, 0, 1, -106),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = LILA,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+}, paginaCatalogo)
+crear("UIGridLayout", {
+	CellSize = UDim2.fromOffset(124, 150),
+	CellPadding = UDim2.fromOffset(8, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, rejilla)
+crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, rejilla)
+
+local botonMas = crearBoton("CARGAR MAS", {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 1, 1, 0),
+	Size = UDim2.new(1, -8, 0, 26),
+	Visible = false,
+}, paginaCatalogo)
+
+local categoriaActual = CATEGORIAS[1]
+local paginasCatalogo
+local busqueda = 0 -- numero de busqueda; descarta respuestas atrasadas
+local cargandoMas = false
+local tarjetas = {}
+local yaBusco = false
+
+local function marcarTarjetas()
+	for id, tarjeta in pairs(tarjetas) do
+		local puesta = estaPuesta(id) ~= nil
+		tarjeta.estado.Text = puesta and "PUESTO" or tarjeta.precio
+		tarjeta.estado.TextColor3 = puesta and LILA or TENUE
+	end
+end
+table.insert(alCambiarRopa, marcarTarjetas)
+
+local function textoPrecio(item)
+	local precio = item.LowestPrice or item.Price
+	if precio == 0 then
+		return "GRATIS"
+	elseif precio then
+		return "R$ " .. tostring(precio)
+	end
+	return "NO EN VENTA"
+end
+
+local function crearTarjeta(item, orden)
+	local id = item.Id
+	if tarjetas[id] or item.ItemType == "Bundle" then
+		return
+	end
+	local boton = crearBoton("", { LayoutOrder = orden }, rejilla)
+	crear("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 5),
+		Size = UDim2.fromOffset(96, 96),
+		BackgroundTransparency = 1,
+		Image = string.format("rbxthumb://type=Asset&id=%.0f&w=150&h=150", id),
+	}, boton)
+	encajar(crearTexto(tostring(item.Name), {
+		Position = UDim2.fromOffset(5, 103),
+		Size = UDim2.new(1, -10, 0, 28),
+		Font = FUENTE_NORMAL,
+		TextSize = 11,
+	}, boton))
+	local estado = crearTexto("", {
+		Position = UDim2.new(0, 5, 1, -20),
+		Size = UDim2.new(1, -10, 0, 16),
+		TextSize = 9,
+	}, boton)
+	tarjetas[id] = { estado = estado, precio = textoPrecio(item) }
+
+	boton.Activated:Connect(function()
+		if estaPuesta(id) then
+			quitarPrenda(id)
+		else
+			ponerPrenda(id)
+		end
+	end)
+end
+
+local function mostrarPaginaActual()
+	local lista = paginasCatalogo:GetCurrentPage()
+	local inicio = #rejilla:GetChildren()
+	for i, item in ipairs(lista) do
+		crearTarjeta(item, inicio + i)
+	end
+	marcarTarjetas()
+	botonMas.Visible = not paginasCatalogo.IsFinished
+	return #lista
+end
+
+local function buscar()
+	yaBusco = true
+	busqueda = busqueda + 1
+	local miBusqueda = busqueda
+	local texto = cajaBuscar.Text
+
+	for _, hijo in ipairs(rejilla:GetChildren()) do
+		if hijo:IsA("TextButton") then
+			hijo:Destroy()
+		end
+	end
+	tarjetas = {}
+	paginasCatalogo = nil
+	botonMas.Visible = false
+	rejilla.CanvasPosition = Vector2.new()
+
+	-- Espera un poco para no saturar a Roblox si cambias rapido de categoria
+	task.wait(0.35)
+	if miBusqueda ~= busqueda then
+		return
+	end
+
+	local ok, resultado = pcall(function()
+		local parametros = CatalogSearchParams.new()
+		parametros.SearchKeyword = texto
+		parametros.AssetTypes = categoriaActual[2]
+		return AvatarEditorService:SearchCatalogAsync(parametros)
+	end)
+	if miBusqueda ~= busqueda then
+		return
+	end
+	if not ok then
+		avisar("Error de busqueda", tostring(resultado), true)
+		return
+	end
+	paginasCatalogo = resultado
+	if mostrarPaginaActual() == 0 then
+		avisar("Catalogo", "Sin resultados")
+	end
+end
+
+botonBuscar.Activated:Connect(buscar)
+cajaBuscar.FocusLost:Connect(function(enter)
+	if enter then
+		buscar()
+	end
+end)
+
+botonMas.Activated:Connect(function()
+	if cargandoMas or not paginasCatalogo or paginasCatalogo.IsFinished then
+		return
+	end
+	cargandoMas = true
+	local miBusqueda, actuales = busqueda, paginasCatalogo
+	local ok, fallo = pcall(function()
+		actuales:AdvanceToNextPageAsync()
+	end)
+	cargandoMas = false
+	if miBusqueda ~= busqueda then
+		return
+	end
+	if ok then
+		mostrarPaginaActual()
+	else
+		avisar("Error", tostring(fallo), true)
+	end
+end)
+
+local botonesCategoria = {}
+local function marcarCategoria()
+	for categoria, linea in pairs(botonesCategoria) do
+		linea.Color = categoria == categoriaActual and LILA or LINEA
+	end
+end
+for i, categoria in ipairs(CATEGORIAS) do
+	local boton, linea = crearBoton(categoria[1], {
+		Size = UDim2.fromOffset(#categoria[1] * 9 + 16, 24),
+		TextSize = 9,
+		LayoutOrder = i,
+	}, filaCategorias)
+	botonesCategoria[categoria] = linea
+	boton.Activated:Connect(function()
+		categoriaActual = categoria
+		marcarCategoria()
+		buscar()
+	end)
+end
+marcarCategoria()
+
+alAbrirPagina["Catalogo"] = function()
+	if not yaBusco then
+		task.spawn(buscar)
+	end
+end
+
+---------------------------------------------------------------------
+-- PAGINA: VISUAL
+---------------------------------------------------------------------
+crearSeccion("EFFECT", paginaVisual, true)
+for _, efecto in ipairs(EFECTOS) do
+	crearFila(efecto[2], paginaVisual, function()
+		local activar = not jugador:GetAttribute(efecto[1])
+		ponerAtributo(efecto[1], activar or nil)
+		avisar(activar and "Efecto creado" or "Efecto quitado", efecto[2])
+	end, function()
+		return jugador:GetAttribute(efecto[1])
+	end)
+end
+
+crearSeccion("COLOR", paginaVisual)
+local filaColores = crear("Frame", {
+	Size = UDim2.new(1, 0, 0, 28),
+	BackgroundTransparency = 1,
+	LayoutOrder = siguiente(),
+}, paginaVisual)
+crear("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+}, filaColores)
+crear("UIPadding", { PaddingLeft = UDim.new(0, 4) }, filaColores)
+for i, datos in ipairs(COLORES) do
+	local muestra = crear("TextButton", {
+		Name = datos[1],
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundColor3 = datos[2],
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Text = "",
+		LayoutOrder = i,
+	}, filaColores)
+	redondear(muestra, 12)
+	local linea = borde(muestra)
+	linea.Thickness = 2
+	table.insert(filasConEstado, function()
+		local elegido = (jugador:GetAttribute(ATRIBUTO_COLOR) or COLORES[1][1]) == datos[1]
+		linea.Color = elegido and Color3.new(1, 1, 1) or LINEA
+	end)
+	muestra.Activated:Connect(function()
+		ponerAtributo(ATRIBUTO_COLOR, datos[1])
+	end)
+end
+
+local function filaArticulo(articulo)
+	crearFila(articulo[3], paginaVisual, function()
+		alternarArticulo(articulo)
+	end, function()
+		return estaPuesta(articulo[1]) ~= nil
+	end)
+end
+
+crearSeccion("HORNS", paginaVisual)
+for _, cuerno in ipairs(CUERNOS) do
+	filaArticulo(cuerno)
+end
+
+crearSeccion("ACCESSORY", paginaVisual)
+crearFila("APPLY ALL VISUALS", paginaVisual, aplicarTodo)
+filaArticulo(ALAS)
+filaArticulo(KORBLOX)
+filaArticulo(HEADLESS)
+crearFila("QUITAR VISUALES", paginaVisual, quitarVisuales)
+
+---------------------------------------------------------------------
+-- PAGINA: MAIN
+---------------------------------------------------------------------
+crearSeccion("ROPA POR ID", paginaMain, true)
+local cajaId = crear("TextBox", {
+	Size = UDim2.new(1, 0, 0, 32),
+	BackgroundColor3 = FONDO_FILA,
+	BorderSizePixel = 0,
+	ClearTextOnFocus = false,
+	ClipsDescendants = true,
+	Font = FUENTE_NORMAL,
+	PlaceholderText = "ID o enlace de roblox.com/catalog/...",
+	PlaceholderColor3 = TENUE,
+	Text = "",
+	TextColor3 = TEXTO,
+	TextSize = 13,
+	LayoutOrder = siguiente(),
+}, paginaMain)
+redondear(cajaId, 5)
+borde(cajaId)
+
+local function ejecutarId()
+	local texto = cajaId.Text
+	if string.find(texto, "/bundles/", 1, true) then
+		avisar("Error", "Los bundles no se pueden poner, usa el ID de una prenda", true)
+		return
+	end
+	local id = tonumber(string.match(texto, "catalog/(%d+)") or string.match(texto, "%d+"))
+	if not id or id <= 0 or id > 2 ^ 53 then
+		avisar("Error", "Escribe un ID valido", true)
+		return
+	end
+	cajaId.Text = ""
+	ponerPrenda(id)
+end
+crearFila("PONER PRENDA", paginaMain, ejecutarId)
+cajaId.FocusLost:Connect(function(enter)
+	if enter then
+		ejecutarId()
+	end
+end)
+
+crearSeccion("AVATAR", paginaMain)
+crearFila("OCULTAR MIS ACCESORIOS", paginaMain, function()
+	sinBase = not sinBase
+	aplicarRopa()
+end, function()
+	return sinBase
+end)
+crearFila("RESETEAR TODO", paginaMain, function()
+	puestas = {}
+	sinBase = false
+	quitarVisuales()
+end)
+
+---------------------------------------------------------------------
+-- PAGINA: PUESTO
+---------------------------------------------------------------------
+local function dibujarPuestas()
+	for _, hijo in ipairs(paginaPuesto:GetChildren()) do
+		if hijo:IsA("GuiObject") then
+			hijo:Destroy()
+		end
+	end
+	if #puestas == 0 then
+		crearTexto("NADA EQUIPADO TODAVIA", {
+			Size = UDim2.new(1, 0, 0, 30), TextColor3 = TENUE,
+		}, paginaPuesto)
+	end
+	for i, prenda in ipairs(puestas) do
+		local fila = crear("Frame", {
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = FONDO_FILA,
+			BorderSizePixel = 0,
+			LayoutOrder = i,
+		}, paginaPuesto)
+		redondear(fila, 5)
+		borde(fila)
+		crear("ImageLabel", {
+			Position = UDim2.fromOffset(6, 4),
+			Size = UDim2.fromOffset(36, 36),
+			BackgroundTransparency = 1,
+			Image = string.format("rbxthumb://type=Asset&id=%.0f&w=150&h=150", prenda.id),
+		}, fila)
+		encajar(crearTexto(prenda.nombre, {
+			Position = UDim2.fromOffset(50, 0),
+			Size = UDim2.new(1, -140, 1, 0),
+			Font = FUENTE_NORMAL,
+			TextSize = 13,
+		}, fila))
+		crearBoton("QUITAR", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0.5, 0),
+			Size = UDim2.fromOffset(74, 26),
+			TextColor3 = ROJO,
+		}, fila).Activated:Connect(function()
+			quitarPrenda(prenda.id)
+		end)
+	end
+end
+table.insert(alCambiarRopa, dibujarPuestas)
+dibujarPuestas()
+
+---------------------------------------------------------------------
+-- ARRANQUE
+---------------------------------------------------------------------
+local primeraVez = true
+local function alternarVentana()
+	ventana.Visible = not ventana.Visible
+	if ventana.Visible and primeraVez then
+		primeraVez = false
+		avisar("Visuals", "Modo local: solo tu veras los cambios")
+	end
+end
+
+botonAbrir.Activated:Connect(alternarVentana)
+botonCerrar.Activated:Connect(alternarVentana)
+botonMinimizar.Activated:Connect(function()
+	local plegada = cuerpo.Size.Y.Offset == 36
+	cuerpo.Size = plegada and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, 36)
+	rayita.Visible = plegada
+	botonMinimizar.Text = plegada and "-" or "+"
+end)
+conectar(UserInputService.InputBegan, function(input, procesado)
+	if not procesado and input.KeyCode == TECLA_ABRIR then
+		alternarVentana()
+	end
+end)
+
+abrirPagina("Visual")
+refrescarFilas()
+
+-- Al reaparecer llega un personaje nuevo: se vuelve a vigilar y a vestir
+conectar(jugador.CharacterAdded, function(personaje)
+	vigilarPersonaje(personaje)
+	if #puestas == 0 and not sinBase then
+		return
+	end
+	personaje:WaitForChild("Humanoid", 10)
+	local limite = os.clock() + 10
+	while not jugador:HasAppearanceLoaded() and os.clock() < limite do
+		task.wait(0.1)
+	end
+	if jugador.Character == personaje then
+		aplicarRopa()
+	end
+end)
+conectar(jugador.CharacterRemoving, soltarPersonaje)
+if jugador.Character then
+	vigilarPersonaje(jugador.Character)
+end
+
+-- Si el script se quita, no deja nada detras
+local function limpiarTodo()
+	soltarPersonaje()
+	desconectarLista(conexiones)
+	carpetaFx:Destroy()
+	gui:Destroy()
+end
+conectar(script.Destroying, limpiarTodo)
