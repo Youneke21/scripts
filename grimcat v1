@@ -1,13 +1,5 @@
 --[[
-	GrimCat · menú hacker (LocalScript)
-	Pégalo en: StarterPlayer > StarterPlayerScripts. Es el único script que necesitas.
-
-	Controles
-	  X o el botón >_       abrir / cerrar (cada jugador la cambia en Config > Interfaz)
-	  clic en un interruptor  encender / apagar un módulo
-
-	Las configs guardadas en los slots duran mientras el jugador está en el servidor.
-	Un LocalScript no puede guardar datos entre partidas (eso solo lo hace el servidor).
+	by GrimCat
 ]]
 
 local Players = game:GetService("Players")
@@ -58,6 +50,12 @@ local CONFIG = {
 	},
 
 	SessionSlots = 3, -- slots de config en Config (duran la partida)
+
+	-- Nombres de los contenedores en PlayerGui
+	Gui = {
+		HudName = "HUD",
+		EffectsName = "Effects", -- carpeta de los Highlight
+	},
 
 	-- Módulos: nombre visible y si existen en tu juego.
 	-- Pon Available = false para quitar un módulo del menú (p. ej. Noclip).
@@ -159,6 +157,7 @@ local CONFIG = {
 	end,
 
 	ESP = {
+		MaxHighlights = 31, -- siluetas a la vez; los demás objetivos usan caja
 		Colors = {
 			Enemy = Color3.fromRGB(255, 70, 85),
 			Ally = Color3.fromRGB(0, 200, 255),
@@ -371,7 +370,7 @@ local setSetting            -- se define más abajo
 -- HUD: marca de agua, lista de módulos, notificaciones
 ----------------------------------------------------------------------
 local hud = new("ScreenGui", {
-	Name = "GrimCat_HUD", ResetOnSpawn = false, IgnoreGuiInset = true,
+	Name = CONFIG.Gui.HudName, ResetOnSpawn = false, IgnoreGuiInset = true,
 	DisplayOrder = 990, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = playerGui,
 })
 local tracerLayer = new("Frame", { Name = "Tracers", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = hud })
@@ -780,204 +779,268 @@ end
 ----------------------------------------------------------------------
 -- MÓDULO: ESP
 ----------------------------------------------------------------------
-local espEntries = {} -- [Model] = { hl, bb, name, hpBack, hpFill, tracer, box, boxStroke, arrow }
+local espStep
+do
+	-- [Model] = { model, hum, root, dist, color, frame, + las piezas de ESP_PARTS }
+	local espEntries = {}
+	local targets = {}      -- entradas visibles en este frame (se reutiliza)
+	local effects = nil     -- carpeta de los Highlight
+	local frameId = 0
 
-local function destroyEsp(model)
-	local e = espEntries[model]
-	if not e then return end
-	for _, k in ipairs({ "hl", "bb", "tracer", "box", "arrow" }) do
-		if e[k] then e[k]:Destroy() end
+	-- Cada pieza y las referencias que se borran con ella
+	local ESP_PARTS = {
+		hl = {},
+		tag = { "name", "hpBack", "hpFill", "lastDist", "lastTool" },
+		box = { "boxStroke" },
+		tracer = {},
+		arrow = { "arrowBars" },
+	}
+
+	local HP_LOW = Color3.fromRGB(255, 70, 70)
+	local HP_HIGH = Color3.fromRGB(70, 255, 120)
+
+	local function dropPart(e, key)
+		if not e[key] then return end
+		e[key]:Destroy()
+		e[key] = nil
+		for _, ref in ipairs(ESP_PARTS[key]) do e[ref] = nil end
 	end
-	espEntries[model] = nil
-end
 
--- Flecha en forma de "^" (apunta hacia arriba; se gira hacia el objetivo)
-local function makeArrow()
-	local arrow = new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16),
-		BackgroundTransparency = 1, Parent = tracerLayer,
-	})
-	for _, side in ipairs({ { 4.5, -48 }, { 11.5, 48 } }) do
-		new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(side[1], 8),
-			Size = UDim2.fromOffset(11, 3), Rotation = side[2], BorderSizePixel = 0, Parent = arrow,
-		})
+	local function destroyEsp(model)
+		local e = espEntries[model]
+		if not e then return end
+		for key in pairs(ESP_PARTS) do dropPart(e, key) end
+		espEntries[model] = nil
 	end
-	return arrow
-end
 
-local function espStep(cam)
-	local anyOn = S.ESPHighlight or S.ESPNames or S.ESPHealth or S.ESPTracers or S.ESPBoxes or S.ESPArrows
-	if not anyOn then
-		if next(espEntries) then
-			for model in pairs(espEntries) do destroyEsp(model) end
+	local function clearEsp()
+		for model in pairs(espEntries) do destroyEsp(model) end
+		if effects then
+			effects:Destroy()
+			effects = nil
 		end
-		return
 	end
 
-	local camCF = cam.CFrame
-	local camPos = camCF.Position
-	local vp = cam.ViewportSize
-	local center = vp / 2
-	local origin = (S.TracerOrigin == "Centro" and center)
-		or (S.TracerOrigin == "Arriba" and Vector2.new(vp.X / 2, 0))
-		or Vector2.new(vp.X / 2, vp.Y - 8)
-	local myChar = player.Character
-	local seen = {}
+	local function getEffects()
+		if not effects or effects.Parent ~= playerGui then
+			effects = new("Folder", { Name = CONFIG.Gui.EffectsName, Parent = playerGui })
+		end
+		return effects
+	end
 
-	for hum in pairs(humanoids) do
-		local model = hum.Parent
-		if model and model ~= myChar and model:IsA("Model") and hum.Health > 0 then
-			local kind = classify(model)
-			local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
-			if kind and isHostile(kind) and root then
-				local dist = (root.Position - camPos).Magnitude
-				if dist <= S.ESPMaxDistance then
-					seen[model] = true
-					local e = espEntries[model]
-					if not e then
-						e = {}
-						espEntries[model] = e
-					end
-					local flag = flagOf(model)
-					local color = (flag == "priority" and CONFIG.ESP.Colors.Priority)
-						or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
-						or CONFIG.ESP.Colors[kind]
-					local pos = cam:WorldToViewportPoint(root.Position)
-					local inFront = pos.Z > 0
+	-- Siluetas
+	local function drawHighlight(e, on)
+		if not on then dropPart(e, "hl") return end
+		if not e.hl or not e.hl.Parent then
+			dropPart(e, "hl")
+			e.hl = new("Highlight", {
+				Adornee = e.model, OutlineTransparency = 0,
+				DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = getEffects(),
+			})
+		end
+		e.hl.FillColor = e.color
+		e.hl.FillTransparency = S.ESPFill
+		e.hl.OutlineColor = e.color
+	end
 
-					-- Siluetas
-					if S.ESPHighlight then
-						if not e.hl or not e.hl.Parent then
-							e.hl = new("Highlight", {
-								Name = "__ESP", Adornee = model,
-								OutlineTransparency = 0,
-								DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = model,
-							})
-						end
-						e.hl.FillColor = color
-						e.hl.FillTransparency = S.ESPFill
-						e.hl.OutlineColor = color
-					elseif e.hl then
-						e.hl:Destroy()
-						e.hl = nil
-					end
+	-- Nombre / distancia / arma / vida
+	local function drawTag(e, cam)
+		if not (S.ESPNames or S.ESPHealth) then dropPart(e, "tag") return end
+		if not e.tag then
+			e.tag = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 24),
+				BackgroundTransparency = 1, Parent = tracerLayer,
+			})
+			e.name = new("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Font = THEME.Mono,
+				TextSize = 13, TextStrokeTransparency = 0.4, Text = "", Parent = e.tag,
+			})
+			e.hpBack = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20),
+				Size = UDim2.fromOffset(64, 4), BackgroundColor3 = Color3.fromRGB(20, 20, 20),
+				BorderSizePixel = 0, Parent = e.tag,
+			})
+			e.hpFill = new("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = e.hpBack })
+		end
 
-					-- Nombre / distancia / arma / vida
-					if S.ESPNames or S.ESPHealth then
-						local head = model:FindFirstChild("Head") or root
-						if not e.bb or not e.bb.Parent then
-							e.bb = new("BillboardGui", {
-								Name = "__ESP", Adornee = head, AlwaysOnTop = true, LightInfluence = 0,
-								Size = UDim2.fromOffset(240, 34), StudsOffset = Vector3.new(0, 2.4, 0), Parent = head,
-							})
-							e.name = new("TextLabel", {
-								Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Font = THEME.Mono,
-								TextSize = 13, TextStrokeTransparency = 0.4, Parent = e.bb,
-							})
-							e.hpBack = new("Frame", {
-								AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20),
-								Size = UDim2.fromOffset(64, 4), BackgroundColor3 = Color3.fromRGB(20, 20, 20),
-								BorderSizePixel = 0, Parent = e.bb,
-							})
-							e.hpFill = new("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = e.hpBack })
-						end
-						local p = Players:GetPlayerFromCharacter(model)
-						local text = string.format("%s  [%dm]", p and p.DisplayName or model.Name, math.floor(dist))
-						if S.ESPWeapon then
-							local tool = model:FindFirstChildOfClass("Tool")
-							if tool then text = text .. "  ·  " .. tool.Name end
-						end
-						e.name.Visible = S.ESPNames
-						e.name.Text = text
-						e.name.TextColor3 = color
-						e.hpBack.Visible = S.ESPHealth
-						local hp = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-						e.hpFill.Size = UDim2.fromScale(hp, 1)
-						e.hpFill.BackgroundColor3 = Color3.fromRGB(255, 70, 70):Lerp(Color3.fromRGB(70, 255, 120), hp)
-					elseif e.bb then
-						e.bb:Destroy()
-						e.bb = nil
-					end
+		local head = e.model:FindFirstChild("Head")
+		local anchor = head and head:IsA("BasePart") and head or e.root
+		local pos = cam:WorldToViewportPoint(anchor.Position + Vector3.new(0, 1.5, 0))
+		e.tag.Visible = pos.Z > 0
+		if pos.Z <= 0 then return end
+		e.tag.Position = UDim2.fromOffset(pos.X, pos.Y)
 
-					-- Cajas 2D
-					if S.ESPBoxes then
-						if not e.box then
-							e.box = new("Frame", {
-								AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = tracerLayer,
-							})
-							e.boxStroke = new("UIStroke", { Thickness = 1.5, Parent = e.box })
-						end
-						if inFront then
-							local top = cam:WorldToViewportPoint(root.Position + Vector3.new(0, 3, 0))
-							local bottom = cam:WorldToViewportPoint(root.Position - Vector3.new(0, 3.5, 0))
-							local h = math.max(math.abs(bottom.Y - top.Y), 4)
-							e.box.Visible = true
-							e.box.Size = UDim2.fromOffset(h * 0.6, h)
-							e.box.Position = UDim2.fromOffset(pos.X, (top.Y + bottom.Y) / 2)
-							e.boxStroke.Color = color
-						else
-							e.box.Visible = false
-						end
-					elseif e.box then
-						e.box:Destroy()
-						e.box = nil
-					end
+		e.name.Visible = S.ESPNames
+		if S.ESPNames then
+			local dist = math.floor(e.dist)
+			local tool = S.ESPWeapon and e.model:FindFirstChildOfClass("Tool")
+			local toolName = tool and tool.Name or ""
+			-- El texto solo se rehace cuando cambia algo
+			if e.lastDist ~= dist or e.lastTool ~= toolName then
+				e.lastDist, e.lastTool = dist, toolName
+				local p = Players:GetPlayerFromCharacter(e.model)
+				local text = string.format("%s  [%dm]", p and p.DisplayName or e.model.Name, dist)
+				if toolName ~= "" then text = text .. "  ·  " .. toolName end
+				e.name.Text = text
+			end
+			e.name.TextColor3 = e.color
+		end
 
-					-- Tracers
-					if S.ESPTracers then
-						if not e.tracer then
-							e.tracer = new("Frame", {
-								AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
-								BackgroundTransparency = 0.25, Parent = tracerLayer,
-							})
-						end
-						if inFront then
-							local to = Vector2.new(pos.X, pos.Y)
-							local delta = to - origin
-							e.tracer.Visible = true
-							e.tracer.BackgroundColor3 = color
-							e.tracer.Size = UDim2.fromOffset(delta.Magnitude, 1.5)
-							e.tracer.Position = UDim2.fromOffset((origin.X + to.X) / 2, (origin.Y + to.Y) / 2)
-							e.tracer.Rotation = math.deg(math.atan2(delta.Y, delta.X))
-						else
-							e.tracer.Visible = false
-						end
-					elseif e.tracer then
-						e.tracer:Destroy()
-						e.tracer = nil
-					end
+		e.hpBack.Visible = S.ESPHealth
+		if S.ESPHealth then
+			local hp = math.clamp(e.hum.Health / math.max(e.hum.MaxHealth, 1), 0, 1)
+			e.hpFill.Size = UDim2.fromScale(hp, 1)
+			e.hpFill.BackgroundColor3 = HP_LOW:Lerp(HP_HIGH, hp)
+		end
+	end
 
-					-- Flechas hacia los que están fuera de la pantalla
-					if S.ESPArrows then
-						local onScreen = inFront and pos.X >= 0 and pos.X <= vp.X and pos.Y >= 0 and pos.Y <= vp.Y
-						if onScreen then
-							if e.arrow then e.arrow.Visible = false end
-						else
-							e.arrow = e.arrow or makeArrow()
-							local rel = camCF:PointToObjectSpace(root.Position)
-							local dir = Vector2.new(rel.X, -rel.Y)
-							if dir.Magnitude < 0.01 then dir = Vector2.new(0, 1) end
-							dir = dir.Unit
-							local radius = math.min(vp.X, vp.Y) * 0.22
-							e.arrow.Visible = true
-							e.arrow.Position = UDim2.fromOffset(center.X + dir.X * radius, center.Y + dir.Y * radius)
-							e.arrow.Rotation = math.deg(math.atan2(dir.Y, dir.X)) + 90
-							for _, bar in ipairs(e.arrow:GetChildren()) do
-								bar.BackgroundColor3 = color
-							end
+	-- Cajas 2D
+	local function drawBox(e, cam, pos, on)
+		if not on then dropPart(e, "box") return end
+		if not e.box then
+			e.box = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = tracerLayer,
+			})
+			e.boxStroke = stroke(e.box, e.color, 1.5)
+		end
+		e.box.Visible = pos.Z > 0
+		if pos.Z <= 0 then return end
+		local top = cam:WorldToViewportPoint(e.root.Position + Vector3.new(0, 3, 0))
+		local bottom = cam:WorldToViewportPoint(e.root.Position - Vector3.new(0, 3.5, 0))
+		local h = math.max(math.abs(bottom.Y - top.Y), 4)
+		e.box.Size = UDim2.fromOffset(h * 0.6, h)
+		e.box.Position = UDim2.fromOffset(pos.X, (top.Y + bottom.Y) / 2)
+		e.boxStroke.Color = e.color
+	end
+
+	-- Tracers
+	local function drawTracer(e, pos, origin)
+		if not S.ESPTracers then dropPart(e, "tracer") return end
+		if not e.tracer then
+			e.tracer = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
+				BackgroundTransparency = 0.25, Parent = tracerLayer,
+			})
+		end
+		e.tracer.Visible = pos.Z > 0
+		if pos.Z <= 0 then return end
+		local to = Vector2.new(pos.X, pos.Y)
+		local delta = to - origin
+		e.tracer.BackgroundColor3 = e.color
+		e.tracer.Size = UDim2.fromOffset(delta.Magnitude, 1.5)
+		e.tracer.Position = UDim2.fromOffset((origin.X + to.X) / 2, (origin.Y + to.Y) / 2)
+		e.tracer.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+	end
+
+	-- Flecha en forma de "^" (apunta hacia arriba; se gira hacia el objetivo)
+	local function makeArrow()
+		local arrow = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16),
+			BackgroundTransparency = 1, Parent = tracerLayer,
+		})
+		local bars = {}
+		for i, side in ipairs({ { 4.5, -48 }, { 11.5, 48 } }) do
+			bars[i] = new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(side[1], 8),
+				Size = UDim2.fromOffset(11, 3), Rotation = side[2], BorderSizePixel = 0, Parent = arrow,
+			})
+		end
+		return arrow, bars
+	end
+
+	-- Flechas hacia los que están fuera de la pantalla
+	local function drawArrow(e, cam, pos, vp)
+		if not S.ESPArrows then dropPart(e, "arrow") return end
+		local onScreen = pos.Z > 0 and pos.X >= 0 and pos.X <= vp.X and pos.Y >= 0 and pos.Y <= vp.Y
+		if onScreen then
+			if e.arrow then e.arrow.Visible = false end
+			return
+		end
+		if not e.arrow then e.arrow, e.arrowBars = makeArrow() end
+		local rel = cam.CFrame:PointToObjectSpace(e.root.Position)
+		local dir = Vector2.new(rel.X, -rel.Y)
+		if dir.Magnitude < 0.01 then dir = Vector2.new(0, 1) end
+		dir = dir.Unit
+		local radius = math.min(vp.X, vp.Y) * 0.22
+		e.arrow.Visible = true
+		e.arrow.Position = UDim2.fromOffset(vp.X / 2 + dir.X * radius, vp.Y / 2 + dir.Y * radius)
+		e.arrow.Rotation = math.deg(math.atan2(dir.Y, dir.X)) + 90
+		for _, bar in ipairs(e.arrowBars) do
+			bar.BackgroundColor3 = e.color
+		end
+	end
+
+	-- Reúne los objetivos válidos de este frame en `targets`
+	local function collectTargets(camPos)
+		table.clear(targets)
+		local myChar = player.Character
+		for hum in pairs(humanoids) do
+			local model = hum.Parent
+			if model and model ~= myChar and model:IsA("Model") and hum.Health > 0 then
+				local kind = classify(model)
+				local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
+				if kind and isHostile(kind) and root then
+					local dist = (root.Position - camPos).Magnitude
+					if dist <= S.ESPMaxDistance then
+						local e = espEntries[model]
+						if not e then
+							e = { model = model }
+							espEntries[model] = e
 						end
-					elseif e.arrow then
-						e.arrow:Destroy()
-						e.arrow = nil
+						if e.frame ~= frameId then
+							local flag = flagOf(model)
+							e.frame = frameId
+							e.hum, e.root, e.dist = hum, root, dist
+							e.color = (flag == "priority" and CONFIG.ESP.Colors.Priority)
+								or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
+								or CONFIG.ESP.Colors[kind]
+							-- Orden para repartir siluetas: fijados, luego los más cercanos.
+							-- El que ya tiene una gana un 10% para que no parpadee en el límite.
+							e.rank = (flag == "priority" and -1 or dist) * ((e.hl and flag ~= "priority") and 0.9 or 1)
+							table.insert(targets, e)
+						end
 					end
 				end
 			end
 		end
 	end
 
-	for model in pairs(espEntries) do
-		if not seen[model] then destroyEsp(model) end
+	espStep = function(cam)
+		local anyOn = S.ESPHighlight or S.ESPNames or S.ESPHealth or S.ESPTracers or S.ESPBoxes or S.ESPArrows
+		if not anyOn then
+			if effects or next(espEntries) then clearEsp() end
+			return
+		end
+
+		frameId += 1
+		collectTargets(cam.CFrame.Position)
+
+		-- Muertos, desconectados, fuera de rango o que ya no son objetivo
+		for model, e in pairs(espEntries) do
+			if e.frame ~= frameId then destroyEsp(model) end
+		end
+
+		local maxHighlights = CONFIG.ESP.MaxHighlights
+		if S.ESPHighlight and #targets > maxHighlights then
+			table.sort(targets, function(a, b) return a.rank < b.rank end)
+		end
+
+		local vp = cam.ViewportSize
+		local origin = (S.TracerOrigin == "Centro" and vp / 2)
+			or (S.TracerOrigin == "Arriba" and Vector2.new(vp.X / 2, 0))
+			or Vector2.new(vp.X / 2, vp.Y - 8)
+
+		for i, e in ipairs(targets) do
+			local pos = cam:WorldToViewportPoint(e.root.Position)
+			local hasHighlight = S.ESPHighlight and i <= maxHighlights
+			drawHighlight(e, hasHighlight)
+			-- Sin hueco para silueta: se marca con una caja
+			drawBox(e, cam, pos, S.ESPBoxes or (S.ESPHighlight and not hasHighlight))
+			drawTag(e, cam)
+			drawTracer(e, pos, origin)
+			drawArrow(e, cam, pos, vp)
+		end
+		table.clear(targets) -- no retener personajes entre frames
 	end
 end
 
