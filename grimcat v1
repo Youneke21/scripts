@@ -1,5 +1,5 @@
 --[[
-	by GrimCat
+	Created by GrimCat
 ]]
 
 local Players = game:GetService("Players")
@@ -104,6 +104,7 @@ local CONFIG = {
 		TeamCheck = true, IncludeNPCs = true, WallCheck = true, TargetDistance = 400,
 		-- ESP
 		ESPMaxDistance = 500, ESPFill = 0.65, TracerOrigin = "Arriba", ESPWeapon = true,
+		ESPEnemyColor = 1, ESPAllyColor = 2, ESPNPCColor = 3, -- posición en ESP.Palette
 		RadarRange = 150,
 		-- Mira
 		CrosshairStyle = "Cruz", CrosshairSize = 8, CrosshairGap = 4,
@@ -159,17 +160,52 @@ local CONFIG = {
 	ESP = {
 		MaxHighlights = 31, -- siluetas a la vez; los demás objetivos usan caja
 		Colors = {
-			Enemy = Color3.fromRGB(255, 70, 85),
-			Ally = Color3.fromRGB(0, 200, 255),
-			NPC = Color3.fromRGB(255, 180, 40),
+			-- Enemy, Ally y NPC los elige cada jugador en Visuales > Colores del ESP
 			Priority = Color3.fromRGB(255, 215, 0),  -- jugadores "fijados"
 			Ignored = Color3.fromRGB(140, 140, 150), -- jugadores "ignorados"
+		},
+		-- Colores que se pueden elegir en el menú. Cambia los que quieras (caben 7).
+		Palette = {
+			{ "Rojo", Color3.fromRGB(255, 70, 85) },
+			{ "Celeste", Color3.fromRGB(0, 200, 255) },
+			{ "Naranja", Color3.fromRGB(255, 180, 40) },
+			{ "Verde", Color3.fromRGB(70, 255, 120) },
+			{ "Morado", Color3.fromRGB(170, 100, 255) },
+			{ "Rosa", Color3.fromRGB(255, 90, 200) },
+			{ "Blanco", Color3.fromRGB(255, 255, 255) },
 		},
 	},
 }
 
 if CONFIG.OnlyInStudio and not RunService:IsStudio() then return end
 if #CONFIG.AllowedUserIds > 0 and not table.find(CONFIG.AllowedUserIds, player.UserId) then return end
+
+----------------------------------------------------------------------
+-- CONEXIONES Y LIMPIEZA
+----------------------------------------------------------------------
+-- Si ya había una copia corriendo, se limpia antes de leer los valores originales
+if type(_G.GrimCatCleanup) == "function" then
+	_G.GrimCatCleanup()
+	task.wait(0.5) -- deja terminar los tweens que restauran la iluminación y el FOV
+end
+
+local connections, cleaners = {}, {}
+
+-- Conecta un evento y lo recuerda para cleanup()
+local function connect(signal, fn)
+	local c = signal:Connect(fn)
+	table.insert(connections, c)
+	return c
+end
+
+local function disconnectAll(list)
+	for _, c in ipairs(list) do c:Disconnect() end
+	table.clear(list)
+end
+
+local function onCleanup(fn)
+	table.insert(cleaners, fn)
+end
 
 ----------------------------------------------------------------------
 -- ESTADO
@@ -532,18 +568,124 @@ local function notify(title, text, color, duration)
 end
 
 ----------------------------------------------------------------------
--- OBJETIVOS (todos los Humanoid del workspace)
+-- OBJETIVOS (personajes de los jugadores y, si se incluyen, NPCs)
 ----------------------------------------------------------------------
-local humanoids = {}
-for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("Humanoid") then humanoids[d] = true end
+local humanoids = {}          -- [Humanoid] = conexiones de ese Humanoid
+local humanoidListeners = {}  -- fn(hum, conns) al registrar uno nuevo
+local espRemove               -- la define el módulo ESP
+local syncNPCs
+do
+	local playerConns = {}    -- [Player] = { player = {}, char = {} }
+	local npcConns = {}
+
+	local function untrack(hum)
+		local conns = humanoids[hum]
+		if not conns then return end
+		humanoids[hum] = nil
+		disconnectAll(conns)
+		if espRemove then espRemove(hum) end
+	end
+
+	local function track(hum)
+		if humanoids[hum] then return end
+		local conns = {}
+		humanoids[hum] = conns
+		-- Al morir solo se borra su ESP; el registro sigue hasta que sale del mapa
+		table.insert(conns, hum.Died:Connect(function()
+			if espRemove then espRemove(hum) end
+		end))
+		table.insert(conns, hum.AncestryChanged:Connect(function()
+			if not hum:IsDescendantOf(workspace) then untrack(hum) end
+		end))
+		for _, fn in ipairs(humanoidListeners) do fn(hum, conns) end
+	end
+
+	local function untrackCharacter(char)
+		for hum in pairs(humanoids) do
+			if (char and hum:IsDescendantOf(char)) or not hum:IsDescendantOf(workspace) then
+				untrack(hum)
+			end
+		end
+	end
+
+	-- Jugadores
+	local function addPlayer(p)
+		if p == player or playerConns[p] then return end
+		local state = { player = {}, char = {} }
+		playerConns[p] = state
+
+		local function onCharacter(char)
+			disconnectAll(state.char)
+			local function scan()
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if hum and hum:IsDescendantOf(workspace) then track(hum) end
+			end
+			-- Cubre el Humanoid que llega tarde y el StreamingEnabled
+			table.insert(state.char, char.ChildAdded:Connect(scan))
+			table.insert(state.char, char.AncestryChanged:Connect(scan))
+			scan()
+		end
+
+		table.insert(state.player, p.CharacterAdded:Connect(onCharacter))
+		table.insert(state.player, p.CharacterRemoving:Connect(untrackCharacter))
+		if p.Character then onCharacter(p.Character) end
+	end
+
+	local function removePlayer(p)
+		local state = playerConns[p]
+		if not state then return end
+		playerConns[p] = nil
+		disconnectAll(state.player)
+		disconnectAll(state.char)
+		untrackCharacter(p.Character)
+	end
+
+	connect(Players.PlayerAdded, addPlayer)
+	connect(Players.PlayerRemoving, removePlayer)
+	for _, p in ipairs(Players:GetPlayers()) do addPlayer(p) end
+
+	-- NPCs: solo recorre modelos y carpetas, y no entra en los personajes
+	local function scanNPCs(container)
+		for _, child in ipairs(container:GetChildren()) do
+			if child:IsA("Model") or child:IsA("Folder") then
+				local hum = child:FindFirstChildOfClass("Humanoid")
+				if not hum then
+					scanNPCs(child)
+				elseif child ~= player.Character then
+					track(hum)
+				end
+			end
+		end
+	end
+
+	syncNPCs = function(on)
+		disconnectAll(npcConns)
+		if on then
+			table.insert(npcConns, workspace.DescendantAdded:Connect(function(d)
+				if d:IsA("Humanoid") then track(d) end
+			end))
+			table.insert(npcConns, workspace.DescendantRemoving:Connect(function(d)
+				if d:IsA("Humanoid") then untrack(d) end
+			end))
+			scanNPCs(workspace)
+		else
+			for hum in pairs(humanoids) do
+				if not (hum.Parent and Players:GetPlayerFromCharacter(hum.Parent)) then untrack(hum) end
+			end
+		end
+	end
+	syncNPCs(S.IncludeNPCs)
+
+	onCleanup(function()
+		disconnectAll(npcConns)
+		for _, state in pairs(playerConns) do
+			disconnectAll(state.player)
+			disconnectAll(state.char)
+		end
+		table.clear(playerConns)
+		for hum in pairs(humanoids) do untrack(hum) end
+	end)
 end
-workspace.DescendantAdded:Connect(function(d)
-	if d:IsA("Humanoid") then humanoids[d] = true end
-end)
-workspace.DescendantRemoving:Connect(function(d)
-	if d:IsA("Humanoid") then humanoids[d] = nil end
-end)
 
 -- "Enemy", "Ally", "NPC" o nil (tú mismo)
 local function classify(model)
@@ -781,62 +923,78 @@ end
 ----------------------------------------------------------------------
 local espStep
 do
-	-- [Model] = { model, hum, root, dist, color, frame, + las piezas de ESP_PARTS }
-	local espEntries = {}
-	local targets = {}      -- entradas visibles en este frame (se reutiliza)
-	local effects = nil     -- carpeta de los Highlight
-	local frameId = 0
+	local MAX_HIGHLIGHTS = math.min(CONFIG.ESP.MaxHighlights, 31)
+	local FRAME_KEYS = { "tag", "box", "tracer", "arrow" }
 
-	-- Cada pieza y las referencias que se borran con ella
-	local ESP_PARTS = {
-		hl = {},
-		tag = { "name", "hpBack", "hpFill", "lastDist", "lastTool" },
-		box = { "boxStroke" },
-		tracer = {},
-		arrow = { "arrowBars" },
-	}
+	-- [Humanoid] = { model, hum, root, dist, color, frame, hl, tag, box, tracer, arrow... }
+	local espEntries = {}
+	local targets = {}         -- entradas visibles en este frame (se reutiliza)
+	local freeHighlights = {}  -- Highlight libres para reutilizar
+	local effects = nil        -- carpeta de los Highlight
+	local frameId = 0
+	local active = false
 
 	local HP_LOW = Color3.fromRGB(255, 70, 70)
 	local HP_HIGH = Color3.fromRGB(70, 255, 120)
 
-	local function dropPart(e, key)
-		if not e[key] then return end
-		e[key]:Destroy()
-		e[key] = nil
-		for _, ref in ipairs(ESP_PARTS[key]) do e[ref] = nil end
+	local function hide(obj)
+		if obj then obj.Visible = false end
 	end
 
-	local function destroyEsp(model)
-		local e = espEntries[model]
+	local function releaseHighlight(e)
+		local hl = e.hl
+		if not hl then return end
+		e.hl = nil
+		hl.Enabled = false
+		hl.Adornee = nil
+		table.insert(freeHighlights, hl)
+	end
+
+	-- Fuera de rango: se oculta y se conserva para reutilizarlo
+	local function hideEntry(e)
+		e.shown = false
+		releaseHighlight(e)
+		for _, key in ipairs(FRAME_KEYS) do hide(e[key]) end
+	end
+
+	-- Murió o salió: se borra
+	espRemove = function(hum)
+		local e = espEntries[hum]
 		if not e then return end
-		for key in pairs(ESP_PARTS) do dropPart(e, key) end
-		espEntries[model] = nil
+		espEntries[hum] = nil
+		releaseHighlight(e)
+		for _, key in ipairs(FRAME_KEYS) do
+			if e[key] then e[key]:Destroy() end
+		end
 	end
 
-	local function clearEsp()
-		for model in pairs(espEntries) do destroyEsp(model) end
+	onCleanup(function()
+		for hum in pairs(espEntries) do espRemove(hum) end
+		table.clear(freeHighlights)
 		if effects then
 			effects:Destroy()
 			effects = nil
 		end
-	end
+	end)
 
-	local function getEffects()
-		if not effects or effects.Parent ~= playerGui then
-			effects = new("Folder", { Name = CONFIG.Gui.EffectsName, Parent = playerGui })
-		end
-		return effects
+	local function ensureEffects()
+		if effects and effects.Parent == playerGui then return end
+		if effects then effects:Destroy() end
+		effects = new("Folder", { Name = CONFIG.Gui.EffectsName, Parent = playerGui })
+		-- Los Highlight anteriores se destruyeron con la carpeta
+		table.clear(freeHighlights)
+		for _, e in pairs(espEntries) do e.hl = nil end
 	end
 
 	-- Siluetas
 	local function drawHighlight(e, on)
-		if not on then dropPart(e, "hl") return end
-		if not e.hl or not e.hl.Parent then
-			dropPart(e, "hl")
-			e.hl = new("Highlight", {
-				Adornee = e.model, OutlineTransparency = 0,
-				DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = getEffects(),
+		if not on then releaseHighlight(e) return end
+		if not e.hl then
+			e.hl = table.remove(freeHighlights) or new("Highlight", {
+				OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = effects,
 			})
+			e.hl.Adornee = e.model
+			e.hl.Enabled = true
 		end
 		e.hl.FillColor = e.color
 		e.hl.FillTransparency = S.ESPFill
@@ -845,7 +1003,7 @@ do
 
 	-- Nombre / distancia / arma / vida
 	local function drawTag(e, cam)
-		if not (S.ESPNames or S.ESPHealth) then dropPart(e, "tag") return end
+		if not (S.ESPNames or S.ESPHealth) then hide(e.tag) return end
 		if not e.tag then
 			e.tag = new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(240, 24),
@@ -896,7 +1054,7 @@ do
 
 	-- Cajas 2D
 	local function drawBox(e, cam, pos, on)
-		if not on then dropPart(e, "box") return end
+		if not on then hide(e.box) return end
 		if not e.box then
 			e.box = new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = tracerLayer,
@@ -915,7 +1073,7 @@ do
 
 	-- Tracers
 	local function drawTracer(e, pos, origin)
-		if not S.ESPTracers then dropPart(e, "tracer") return end
+		if not S.ESPTracers then hide(e.tracer) return end
 		if not e.tracer then
 			e.tracer = new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
@@ -950,7 +1108,7 @@ do
 
 	-- Flechas hacia los que están fuera de la pantalla
 	local function drawArrow(e, cam, pos, vp)
-		if not S.ESPArrows then dropPart(e, "arrow") return end
+		if not S.ESPArrows then hide(e.arrow) return end
 		local onScreen = pos.Z > 0 and pos.X >= 0 and pos.X <= vp.X and pos.Y >= 0 and pos.Y <= vp.Y
 		if onScreen then
 			if e.arrow then e.arrow.Visible = false end
@@ -982,23 +1140,22 @@ do
 				if kind and isHostile(kind) and root then
 					local dist = (root.Position - camPos).Magnitude
 					if dist <= S.ESPMaxDistance then
-						local e = espEntries[model]
+						local e = espEntries[hum]
 						if not e then
-							e = { model = model }
-							espEntries[model] = e
+							e = { model = model, hum = hum }
+							espEntries[hum] = e
 						end
-						if e.frame ~= frameId then
-							local flag = flagOf(model)
-							e.frame = frameId
-							e.hum, e.root, e.dist = hum, root, dist
-							e.color = (flag == "priority" and CONFIG.ESP.Colors.Priority)
-								or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
-								or CONFIG.ESP.Colors[kind]
-							-- Orden para repartir siluetas: fijados, luego los más cercanos.
-							-- El que ya tiene una gana un 10% para que no parpadee en el límite.
-							e.rank = (flag == "priority" and -1 or dist) * ((e.hl and flag ~= "priority") and 0.9 or 1)
-							table.insert(targets, e)
-						end
+						local flag = flagOf(model)
+						e.shown = true
+						e.frame = frameId
+						e.root, e.dist = root, dist
+						e.color = (flag == "priority" and CONFIG.ESP.Colors.Priority)
+							or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
+							or CONFIG.ESP.Colors[kind]
+						-- Orden para repartir siluetas: fijados, luego los más cercanos.
+						-- El que ya tiene una gana un 10% para que no parpadee en el límite.
+						e.rank = flag == "priority" and -1 or dist * (e.hl and 0.9 or 1)
+						table.insert(targets, e)
 					end
 				end
 			end
@@ -1008,21 +1165,27 @@ do
 	espStep = function(cam)
 		local anyOn = S.ESPHighlight or S.ESPNames or S.ESPHealth or S.ESPTracers or S.ESPBoxes or S.ESPArrows
 		if not anyOn then
-			if effects or next(espEntries) then clearEsp() end
+			if active then
+				active = false
+				for _, e in pairs(espEntries) do hideEntry(e) end
+			end
 			return
 		end
+		active = true
 
 		frameId += 1
+		if S.ESPHighlight then ensureEffects() end
 		collectTargets(cam.CFrame.Position)
 
-		-- Muertos, desconectados, fuera de rango o que ya no son objetivo
-		for model, e in pairs(espEntries) do
-			if e.frame ~= frameId then destroyEsp(model) end
+		-- Fuera de rango o que ya no son objetivo
+		for _, e in pairs(espEntries) do
+			if e.shown and e.frame ~= frameId then hideEntry(e) end
 		end
 
-		local maxHighlights = CONFIG.ESP.MaxHighlights
-		if S.ESPHighlight and #targets > maxHighlights then
+		if S.ESPHighlight and #targets > MAX_HIGHLIGHTS then
 			table.sort(targets, function(a, b) return a.rank < b.rank end)
+			-- Se liberan antes de repartir: así nunca existen más de MAX_HIGHLIGHTS
+			for i = MAX_HIGHLIGHTS + 1, #targets do releaseHighlight(targets[i]) end
 		end
 
 		local vp = cam.ViewportSize
@@ -1032,7 +1195,7 @@ do
 
 		for i, e in ipairs(targets) do
 			local pos = cam:WorldToViewportPoint(e.root.Position)
-			local hasHighlight = S.ESPHighlight and i <= maxHighlights
+			local hasHighlight = S.ESPHighlight and i <= MAX_HIGHLIGHTS
 			drawHighlight(e, hasHighlight)
 			-- Sin hueco para silueta: se marca con una caja
 			drawBox(e, cam, pos, S.ESPBoxes or (S.ESPHighlight and not hasHighlight))
@@ -1070,7 +1233,7 @@ end
 
 -- Noclip
 local noclipParts = setmetatable({}, { __mode = "k" })
-RunService.Stepped:Connect(function()
+connect(RunService.Stepped, function()
 	if not S.Noclip then return end
 	local char = getChar()
 	if not char then return end
@@ -1084,7 +1247,7 @@ end)
 
 -- Salto infinito
 local lastAirJump = 0
-UserInputService.JumpRequest:Connect(function()
+connect(UserInputService.JumpRequest, function()
 	if not S.InfJump then return end
 	local hum = getHum()
 	if not hum or os.clock() - lastAirJump < 0.18 then return end
@@ -1137,6 +1300,8 @@ local tabRefreshers, chipRefreshers = {}, {}
 
 local APPLY = {}
 
+APPLY.IncludeNPCs = syncNPCs
+
 APPLY.AimAssist = function(on) if not on then clearAim() end end
 APPLY.Speed = function(on)
 	if not on then
@@ -1167,7 +1332,7 @@ APPLY.FOV = function(v)
 	if fovTween then fovTween:Cancel() end
 	fovTween = tween(cam, 0.35, { FieldOfView = v }, Enum.EasingStyle.Sine)
 end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+connect(workspace:GetPropertyChangedSignal("CurrentCamera"), function()
 	task.defer(function()
 		local cam = workspace.CurrentCamera
 		if cam then cam.FieldOfView = S.FOV end
@@ -1217,6 +1382,13 @@ APPLY.Accent = function(index)
 	for _, c in pairs(components) do c.Refresh() end
 	for _, fn in ipairs(tabRefreshers) do fn() end
 	for _, fn in ipairs(chipRefreshers) do fn() end
+end
+-- Colores del ESP (también los usa el radar)
+for key, kind in pairs({ ESPEnemyColor = "Enemy", ESPAllyColor = "Ally", ESPNPCColor = "NPC" }) do
+	APPLY[key] = function(index)
+		CONFIG.ESP.Colors[kind] = CONFIG.ESP.Palette[index][2]
+	end
+	APPLY[key](S[key])
 end
 APPLY.UIScale = function() if refreshScale then refreshScale() end end
 APPLY.ArrayList = function() updateArrayList() end
@@ -1298,7 +1470,7 @@ do
 		end
 	end
 
-	RunService.RenderStepped:Connect(function()
+	connect(RunService.RenderStepped, function()
 		local cam = workspace.CurrentCamera
 		if not cam then return end
 		local sp = getScreenPoint(cam)
@@ -1327,18 +1499,18 @@ do
 	end)
 
 	-- ¿Estás disparando? (clic, gatillo del mando o toque)
-	RunService.Heartbeat:Connect(function()
+	connect(RunService.Heartbeat, function()
 		if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 			or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR2) then
 			stats.lastFire = os.clock()
 		end
 	end)
-	UserInputService.TouchStarted:Connect(function() stats.lastFire = os.clock() end)
+	connect(UserInputService.TouchStarted, function() stats.lastFire = os.clock() end)
 
 	-- Un objetivo pierde vida mientras disparas y está cerca de tu mira = impacto tuyo
-	local function watch(hum)
+	local function watch(hum, conns)
 		local last = hum.Health
-		hum.HealthChanged:Connect(function(health)
+		table.insert(conns, hum.HealthChanged:Connect(function(health)
 			local dropped = health < last
 			last = health
 			if not dropped then return end
@@ -1364,23 +1536,24 @@ do
 				notify("Eliminado", who .. (stats.streak > 1 and ("  ·  racha x" .. stats.streak) or ""), THEME.Danger)
 			end
 			if S.Hitmarker then showHit(kill) end
-		end)
+		end))
 	end
-	for hum in pairs(humanoids) do watch(hum) end
-	workspace.DescendantAdded:Connect(function(d)
-		if d:IsA("Humanoid") then watch(d) end
-	end)
+	for hum, conns in pairs(humanoids) do watch(hum, conns) end
+	table.insert(humanoidListeners, watch)
 
+	local ownDeath = {}
 	local function onCharacter(char)
 		local hum = char:WaitForChild("Humanoid", 10)
-		if not hum then return end
-		hum.Died:Connect(function()
+		if not hum or not hud.Parent then return end
+		disconnectAll(ownDeath)
+		ownDeath[1] = hum.Died:Connect(function()
 			stats.deaths += 1
 			stats.streak = 0
 		end)
 	end
+	onCleanup(function() disconnectAll(ownDeath) end)
 	if player.Character then task.spawn(onCharacter, player.Character) end
-	player.CharacterAdded:Connect(onCharacter)
+	connect(player.CharacterAdded, onCharacter)
 end
 
 -- Radar (arriba a la derecha, debajo de la marca de agua)
@@ -1419,7 +1592,7 @@ do
 	})
 
 	local dots = {}
-	RunService.RenderStepped:Connect(function()
+	connect(RunService.RenderStepped, function()
 		radar.Visible = S.Radar
 		if not S.Radar then return end
 		local cam = workspace.CurrentCamera
@@ -1481,29 +1654,33 @@ do
 		for head in pairs(original) do restore(head) end
 	end
 	local acc = 0
-	RunService.Heartbeat:Connect(function(dt)
+	connect(RunService.Heartbeat, function(dt)
 		if not S.HitboxExpand then return end
 		acc += dt
 		if acc < 0.25 then return end
 		acc = 0
 		local myChar = player.Character
 		local size = Vector3.new(S.HitboxSize, S.HitboxSize, S.HitboxSize)
+		local seen = {}
 		for hum in pairs(humanoids) do
 			local model = hum.Parent
 			local head = model and model:FindFirstChild("Head")
 			if head and head:IsA("BasePart") and model ~= myChar and model:IsA("Model") then
 				local kind = classify(model)
 				if kind and isHostile(kind) and flagOf(model) ~= "ignore" and hum.Health > 0 then
+					seen[head] = true
 					if not original[head] then original[head] = head.Size end
 					if head.Size ~= size then
 						head.Size = size
 						head.CanCollide = false
 					end
 					head.LocalTransparencyModifier = 0.5
-				elseif original[head] then
-					restore(head)
 				end
 			end
+		end
+		-- Los que ya no son objetivo vuelven a su tamaño
+		for head in pairs(original) do
+			if not seen[head] then restore(head) end
 		end
 	end)
 end
@@ -1541,7 +1718,7 @@ do
 
 	local current
 	local acc = 0
-	RunService.Heartbeat:Connect(function(dt)
+	connect(RunService.Heartbeat, function(dt)
 		acc += dt
 		if acc < 0.1 then return end
 		acc = 0
@@ -1601,7 +1778,7 @@ do
 		Font = THEME.Mono, TextSize = 12, TextColor3 = THEME.Text2, Text = "", Parent = box,
 	})
 	local acc = 0
-	RunService.Heartbeat:Connect(function(dt)
+	connect(RunService.Heartbeat, function(dt)
 		acc += dt
 		if acc < 0.25 then return end
 		acc = 0
@@ -1615,7 +1792,7 @@ end
 -- Spinbot: tu personaje gira sin parar
 do
 	local spinning = false
-	RunService.Heartbeat:Connect(function(dt)
+	connect(RunService.Heartbeat, function(dt)
 		local hum, root = getHum(), getRoot()
 		if S.Spinbot and hum and root and hum.Health > 0 then
 			spinning = true
@@ -2133,13 +2310,13 @@ local function makeSlider(sec, key, label, min, max, step, fmt, tipText)
 			update(input.Position.X)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
+	connect(UserInputService.InputChanged, function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
 			or input.UserInputType == Enum.UserInputType.Touch) then
 			update(input.Position.X)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
+	connect(UserInputService.InputEnded, function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch) then
 			dragging = false
@@ -2320,14 +2497,14 @@ local function makeKeybind(sec, bindName, label, tipText)
 	refresh()
 end
 
-local function makeSwatches(sec)
-	local presets = CONFIG.AccentPresets
+-- Fila de colores. presets = { { nombre, color, color 2 opcional }, ... }
+local function makeSwatches(sec, key, label, presets)
 	local row = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = sec,
 	})
 	new("TextLabel", {
-		Text = "Color", Font = THEME.Medium, TextSize = 13, TextColor3 = THEME.Text2, BackgroundTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0, 60, 1, 0), Parent = row,
+		Text = label, Font = THEME.Medium, TextSize = 13, TextColor3 = THEME.Text2, BackgroundTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0, 70, 1, 0), Parent = row,
 	})
 	local holder = new("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5),
@@ -2344,18 +2521,18 @@ local function makeSwatches(sec)
 			LayoutOrder = i, Parent = holder,
 		})
 		corner(b)
-		new("UIGradient", { Color = ColorSequence.new(preset[2], preset[3]), Rotation = 45, Parent = b })
+		new("UIGradient", { Color = ColorSequence.new(preset[2], preset[3] or preset[2]), Rotation = 45, Parent = b })
 		local ring = stroke(b, WHITE, 2)
 		rings[i] = ring
-		b.Activated:Connect(function() setSetting("Accent", i) end)
+		b.Activated:Connect(function() setSetting(key, i) end)
 		attachTip(b, preset[1])
 	end
 	local function refresh()
 		for i, ring in ipairs(rings) do
-			ring.Transparency = S.Accent == i and 0 or 1
+			ring.Transparency = S[key] == i and 0 or 1
 		end
 	end
-	components.Accent = { Refresh = refresh }
+	components[key] = { Refresh = refresh }
 	refresh()
 end
 
@@ -2491,6 +2668,11 @@ do
 	makeToggle(sec, "ESPArrows", "Flechas", "Señalan a los enemigos que están fuera de tu pantalla.")
 	makeSlider(sec, "ESPFill", "Relleno", 0, 1, 0.05, function(v) return fmtInt((1 - v) * 100) .. "%" end, "Qué tan sólida se ve la silueta.")
 	makeSlider(sec, "ESPMaxDistance", "Distancia máx.", 50, 1000, 25, fmtStuds)
+
+	sec = makeSection(left, "Colores del ESP")
+	makeSwatches(sec, "ESPEnemyColor", "Enemigos", CONFIG.ESP.Palette)
+	makeSwatches(sec, "ESPAllyColor", "Aliados", CONFIG.ESP.Palette)
+	makeSwatches(sec, "ESPNPCColor", "NPCs", CONFIG.ESP.Palette)
 
 	if MODULES.Radar.Available then
 		sec = makeSection(right, "Radar")
@@ -2743,8 +2925,8 @@ do
 	end
 
 	for _, p in ipairs(Players:GetPlayers()) do addRow(p) end
-	Players.PlayerAdded:Connect(addRow)
-	Players.PlayerRemoving:Connect(removeRow)
+	connect(Players.PlayerAdded, addRow)
+	connect(Players.PlayerRemoving, removeRow)
 
 	local sec = makeSection(right, "Espiar")
 	specNote = makeNote(sec, "No estás espiando a nadie.")
@@ -2846,7 +3028,7 @@ do
 	end)
 
 	sec = makeSection(right, "Interfaz")
-	makeSwatches(sec)
+	makeSwatches(sec, "Accent", "Color", CONFIG.AccentPresets)
 	makeKeybind(sec, "Menu", "Abrir menú", "Clic y pulsa la tecla que quieras. Esc cancela.")
 	makeSlider(sec, "UIScale", "Tamaño", 0.75, 1.25, 0.05, fmtPct, "Si no cabe en tu pantalla, se encoge solo.")
 	makeToggle(sec, "Notifications", "Notificaciones")
@@ -2860,6 +3042,7 @@ do
 	sec = makeSection(right, "Sistema")
 	makeButton(sec, "Apagar todos los módulos", function() panic() end)
 	makeButton(sec, "Restablecer todo", resetAll, true, "Vuelve a los valores por defecto.")
+	makeButton(sec, "Cerrar GrimCat", function() live.cleanup() end, true, "Apaga todo y quita la interfaz.")
 end
 
 ----------------------------------------------------------------------
@@ -2879,14 +3062,14 @@ do
 			)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
+	connect(UserInputService.InputChanged, function(input)
 		if not dragging then return end
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 			local delta = input.Position - dragStart
 			placeMain(startCenter.X + delta.X, startCenter.Y + delta.Y)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
+	connect(UserInputService.InputEnded, function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = false
 		end
@@ -2956,7 +3139,7 @@ local ACTIONS = {
 	Dash = doDash,
 }
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
+connect(UserInputService.InputBegan, function(input, gameProcessed)
 	-- Asignando una tecla
 	if binding then
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
@@ -3006,7 +3189,7 @@ local function updateWatermark(ping)
 	wmLabel.Text = string.format("%s  |  %d fps  |  %d ms  |  %s", player.DisplayName, fps, ping, clockText())
 end
 
-RunService.Heartbeat:Connect(function(dt)
+connect(RunService.Heartbeat, function(dt)
 	fpsFrames += 1
 	fpsTime += dt
 	if fpsTime >= 0.5 then
@@ -3055,6 +3238,42 @@ RunService:BindToRenderStep("GrimCat", Enum.RenderPriority.Camera.Value + 1, fun
 	coneStep(cam, screenPoint)
 	espStep(cam)
 end)
+
+----------------------------------------------------------------------
+-- LIMPIEZA: apaga todo, restaura el juego y destruye la interfaz
+----------------------------------------------------------------------
+local cleaned = false
+local function cleanup()
+	if cleaned then return end
+	cleaned = true
+	RunService:UnbindFromRenderStep("GrimCat")
+
+	local hum = getHum()
+	local wasSpinning, wasSprinting = S.Spinbot, sprinting
+	-- Volver a los valores por defecto restaura velocidad, gravedad, luz, rayos X, etc.
+	for key, value in pairs(DEFAULTS) do
+		setSetting(key, value, true)
+	end
+	clearAim()
+	if hum then
+		if wasSpinning then hum.AutoRotate = true end
+		if wasSprinting then hum.WalkSpeed = ORIGINAL.WalkSpeed end
+		if live.spectating and workspace.CurrentCamera then
+			workspace.CurrentCamera.CameraSubject = hum
+		end
+	end
+	live.spectating = nil
+
+	disconnectAll(connections)
+	for _, fn in ipairs(cleaners) do fn() end
+	if hackerVision then hackerVision:Destroy() end
+	hud:Destroy()
+	gui:Destroy()
+	if _G.GrimCatCleanup == cleanup then _G.GrimCatCleanup = nil end
+end
+live.cleanup = cleanup
+_G.GrimCatCleanup = cleanup
+connect(script.Destroying, cleanup)
 
 ----------------------------------------------------------------------
 -- INICIO
