@@ -57,6 +57,13 @@ local CONFIG = {
 		Sprint = Enum.KeyCode.LeftShift, -- mantener para correr (solo con Sprint encendido)
 	},
 
+	-- Pantalla de carga (la primera vez que se abre el menú)
+	Loading = {
+		Enabled = true,
+		Duration = 2.4, -- segundos que tarda la barra
+		Blur = 24,      -- desenfoque del fondo (0 a 56)
+	},
+
 	SessionSlots = 3, -- slots de config en Config (duran la partida)
 
 	-- Nombres de los contenedores en PlayerGui
@@ -3240,39 +3247,176 @@ do
 end
 
 local isOpen = false
-local booted = false
+local booted = false   -- la carga sale solo la primera vez que se abre
+local loading = false
 
-local function bootSequence()
-	if booted then return end
-	booted = true
+-- El menú pasa por este grupo mientras aparece o desaparece, para poder desvanecerlo entero
+local stage = new("CanvasGroup", {
+	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Parent = gui,
+})
+
+subtitle.Text = CONFIG.Version .. "  ·  conectado"
+
+-- Pantalla de carga: mundo desenfocado, logo y barra. Llama a onReveal cuando toca mostrar el menú.
+local function playLoader(onReveal)
+	local SINE, INOUT = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+
+	local screen = new("ScreenGui", {
+		Name = "Loading", ResetOnSpawn = false, IgnoreGuiInset = true,
+		DisplayOrder = 1001, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = playerGui,
+	})
+	local blur = new("BlurEffect", { Size = 0, Parent = Lighting })
+	onCleanup(function()
+		screen:Destroy()
+		blur:Destroy()
+	end)
+
+	-- Fondo oscuro translúcido con una luz suave que se mueve
+	local shade = new("CanvasGroup", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Active = true, Parent = screen,
+	})
+	new("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(16, 17, 20), BackgroundTransparency = 0.3,
+		BorderSizePixel = 0, Parent = shade,
+	})
+	local light = new("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = shade,
+	})
+	local lightGradient = new("UIGradient", {
+		Rotation = 20,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.86), NumberSequenceKeypoint.new(0.45, 1),
+			NumberSequenceKeypoint.new(0.75, 0.97), NumberSequenceKeypoint.new(1, 0.9),
+		}),
+		Parent = light,
+	})
+
+	-- Logo, título y barra
+	local content = new("CanvasGroup", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 14), Size = UDim2.fromOffset(320, 260),
+		BackgroundTransparency = 1, GroupTransparency = 1, Parent = screen,
+	})
+	local contentScale = new("UIScale", { Scale = 0.92, Parent = content })
+	local logo = makeLogo(content, 112)
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.fromOffset(160, 76)
+	local logoScale = new("UIScale", { Scale = 1, Parent = logo })
+	new("TextLabel", {
+		Text = CONFIG.Title, Font = THEME.Black, TextSize = 26, TextColor3 = THEME.Text, BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 146), Size = UDim2.new(1, 0, 0, 30), Parent = content,
+	})
+	local bar = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 194), Size = UDim2.fromOffset(200, 4),
+		BackgroundColor3 = WHITE, BackgroundTransparency = 0.86, BorderSizePixel = 0, Parent = content,
+	})
+	corner(bar)
+	local fill = new("Frame", {
+		Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = bar,
+	})
+	corner(fill)
+	accentGradient(fill)
+	local status = new("TextLabel", {
+		Text = "", Font = THEME.Font, TextSize = 13, TextColor3 = THEME.Text2, TextTransparency = 1,
+		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 210), Size = UDim2.new(1, 0, 0, 18), Parent = content,
+	})
+
 	task.spawn(function()
-		for _, line in ipairs({ "inyectando...", "saltando protecciones...", "listo" }) do
-			for i = 1, #line do
-				subtitle.Text = "> " .. string.sub(line, 1, i)
-				task.wait(0.02)
-			end
-			task.wait(0.2)
+		-- Entrada
+		hud.Enabled = false
+		fab.Visible = false
+		tween(blur, 0.8, { Size = CONFIG.Loading.Blur }, SINE, INOUT)
+		tween(shade, 0.7, { GroupTransparency = 0 }, SINE, INOUT)
+		tween(lightGradient, CONFIG.Loading.Duration + 2, { Rotation = 65 }, SINE, INOUT)
+
+		-- Espera a que el logo esté descargado (como mucho 2 s) para que no salga vacío
+		local ready = CONFIG.LogoImage == ""
+		if not ready then
+			task.spawn(function()
+				pcall(function() game:GetService("ContentProvider"):PreloadAsync({ logo }) end)
+				ready = true
+			end)
 		end
-		subtitle.Text = CONFIG.Version .. "  ·  conectado"
+		local started = os.clock()
+		task.wait(0.35)
+		while not ready and os.clock() - started < 2 do task.wait() end
+
+		tween(content, 0.7, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) })
+		tween(contentScale, 0.9, { Scale = 1 })
+		-- El logo "respira" mientras carga
+		local breathe = TweenService:Create(logoScale,
+			TweenInfo.new(1.1, SINE, INOUT, -1, true), { Scale = 1.05 })
+		breathe:Play()
+		task.wait(0.4)
+
+		local steps = {
+			{ 0.4, "Preparando interfaz" },
+			{ 0.8, "Aplicando configuración" },
+			{ 1, "Listo" },
+		}
+		local stepTime = CONFIG.Loading.Duration / #steps
+		for _, step in ipairs(steps) do
+			status.Text = step[2]
+			tween(status, stepTime * 0.3, { TextTransparency = 0 }, SINE, INOUT)
+			tween(fill, stepTime, { Size = UDim2.fromScale(step[1], 1) }, SINE, INOUT)
+			task.wait(stepTime * 0.75)
+			if step[1] < 1 then tween(status, stepTime * 0.25, { TextTransparency = 1 }, SINE, INOUT) end
+			task.wait(stepTime * 0.25)
+		end
+		task.wait(0.15)
+		if not screen.Parent then return end -- se cerró GrimCat durante la carga
+
+		-- Salida: se va el logo, entra el menú y el fondo se enfoca poco a poco
+		tween(content, 0.6, { GroupTransparency = 1 }, SINE, INOUT)
+		tween(contentScale, 0.7, { Scale = 1.06 }, SINE, INOUT)
+		task.wait(0.4)
+		if not screen.Parent then return end
+		hud.Enabled = true
+		fab.Visible = true
+		shade.Active = false
+		onReveal()
+		tween(shade, 1, { GroupTransparency = 1 }, SINE, INOUT)
+		tween(blur, 1.1, { Size = 0 }, SINE, INOUT)
+		task.wait(1.15)
+		breathe:Cancel()
+		screen:Destroy()
+		blur:Destroy()
 	end)
 end
 
 local function setOpen(open)
+	if loading then return end
+	if open and not booted then
+		booted = true
+		if CONFIG.Loading.Enabled then
+			loading = true
+			playLoader(function()
+				loading = false
+				setOpen(true)
+			end)
+			return
+		end
+	end
+
 	isOpen = open
 	tip.Visible = false
-	if open then
-		main.Visible = true
-		local target = fitScale()
-		mainScale.Scale = target * 0.94
-		tween(mainScale, 0.3, { Scale = target }, Enum.EasingStyle.Back)
-		bootSequence()
-	else
-		local t = tween(mainScale, 0.15, { Scale = mainScale.Scale * 0.94 }, Enum.EasingStyle.Quad)
-		t.Completed:Once(function(state)
-			if state == Enum.PlaybackState.Completed and not isOpen then main.Visible = false end
-		end)
-	end
 	fabStroke.Thickness = open and 2 or 1.5
+	if not open and not main.Visible then return end
+
+	local target = fitScale()
+	if open and not main.Visible then
+		stage.GroupTransparency = 1
+		mainScale.Scale = target * 0.93
+		main.Visible = true
+	end
+	main.Parent = stage
+	tween(mainScale, open and 0.6 or 0.4, { Scale = open and target or target * 0.95 })
+	local fade = tween(stage, open and 0.45 or 0.35, { GroupTransparency = open and 0 or 1 },
+		Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	fade.Completed:Once(function(state)
+		if state ~= Enum.PlaybackState.Completed or isOpen ~= open or not gui.Parent then return end
+		if not open then main.Visible = false end
+		main.Parent = gui -- fuera del grupo el texto se ve más nítido
+	end)
 end
 
 fab.Activated:Connect(function() setOpen(not isOpen) end)
