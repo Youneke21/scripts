@@ -1,5 +1,5 @@
 --[[
-	Created by GrimCat
+	created by GrimCat
 ]]
 
 local Players = game:GetService("Players")
@@ -104,6 +104,7 @@ local CONFIG = {
 		TeamCheck = true, IncludeNPCs = true, WallCheck = true, TargetDistance = 400,
 		-- ESP
 		ESPMaxDistance = 500, ESPFill = 0.65, TracerOrigin = "Arriba", ESPWeapon = true,
+		ESPShow = "Todos", -- "Todos", "Jugadores" o "NPCs"
 		ESPEnemyColor = 1, ESPAllyColor = 2, ESPNPCColor = 3, -- posición en ESP.Palette
 		RadarRange = 150,
 		-- Mira
@@ -658,7 +659,12 @@ do
 		end
 	end
 
-	syncNPCs = function(on)
+	-- Se registran si los usa el combate (IncludeNPCs) o el ESP (ESPShow)
+	local npcsOn = false
+	syncNPCs = function()
+		local on = S.IncludeNPCs or S.ESPShow ~= "Jugadores"
+		if on == npcsOn then return end
+		npcsOn = on
 		disconnectAll(npcConns)
 		if on then
 			table.insert(npcConns, workspace.DescendantAdded:Connect(function(d)
@@ -674,7 +680,7 @@ do
 			end
 		end
 	end
-	syncNPCs(S.IncludeNPCs)
+	syncNPCs()
 
 	onCleanup(function()
 		disconnectAll(npcConns)
@@ -929,6 +935,7 @@ do
 	-- [Humanoid] = { model, hum, root, dist, color, frame, hl, tag, box, tracer, arrow... }
 	local espEntries = {}
 	local targets = {}         -- entradas visibles en este frame (se reutiliza)
+	local seenModels = {}      -- modelos ya dibujados en este frame
 	local freeHighlights = {}  -- Highlight libres para reutilizar
 	local effects = nil        -- carpeta de los Highlight
 	local frameId = 0
@@ -1128,18 +1135,37 @@ do
 		end
 	end
 
+	-- Qué se dibuja, según Visuales > ESP > Mostrar
+	local function isShown(kind)
+		if kind == "NPC" then return S.ESPShow ~= "Jugadores" end
+		return S.ESPShow ~= "NPCs" and isHostile(kind)
+	end
+
+	-- ¿Este modelo está dentro de otro personaje? (skins, monturas, rigs anidados)
+	local function isNested(model)
+		local outer = model:FindFirstAncestorWhichIsA("Model")
+		while outer and outer ~= workspace do
+			if outer:FindFirstChildOfClass("Humanoid") then return true end
+			outer = outer:FindFirstAncestorWhichIsA("Model")
+		end
+		return false
+	end
+
 	-- Reúne los objetivos válidos de este frame en `targets`
 	local function collectTargets(camPos)
 		table.clear(targets)
+		table.clear(seenModels)
 		local myChar = player.Character
 		for hum in pairs(humanoids) do
 			local model = hum.Parent
-			if model and model ~= myChar and model:IsA("Model") and hum.Health > 0 then
+			if model and model ~= myChar and not seenModels[model] and model:IsA("Model") and hum.Health > 0 then
 				local kind = classify(model)
 				local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
-				if kind and isHostile(kind) and root then
+				if kind and isShown(kind) and root then
 					local dist = (root.Position - camPos).Magnitude
-					if dist <= S.ESPMaxDistance then
+					-- Un solo ESP por personaje, aunque tenga varios Humanoid
+					if dist <= S.ESPMaxDistance and not (kind == "NPC" and isNested(model)) then
+						seenModels[model] = true
 						local e = espEntries[hum]
 						if not e then
 							e = { model = model, hum = hum }
@@ -1203,6 +1229,7 @@ do
 			drawTracer(e, pos, origin)
 			drawArrow(e, cam, pos, vp)
 		end
+		table.clear(seenModels)
 		table.clear(targets) -- no retener personajes entre frames
 	end
 end
@@ -1301,6 +1328,7 @@ local tabRefreshers, chipRefreshers = {}, {}
 local APPLY = {}
 
 APPLY.IncludeNPCs = syncNPCs
+APPLY.ESPShow = syncNPCs
 
 APPLY.AimAssist = function(on) if not on then clearAim() end end
 APPLY.Speed = function(on)
@@ -2658,6 +2686,7 @@ do
 	local left, right = makeTab("Visuales", 2)
 
 	local sec = makeSection(left, "ESP")
+	makeSegment(sec, "ESPShow", "Mostrar", { "Todos", "Jugadores", "NPCs" }, "Elige a quién se le dibuja el ESP.")
 	makeToggle(sec, "ESPHighlight", "Siluetas", "Contorno de color a través de las paredes.")
 	makeToggle(sec, "ESPBoxes", "Cajas", "Recuadro alrededor de cada objetivo.")
 	makeToggle(sec, "ESPNames", "Nombre y distancia")
