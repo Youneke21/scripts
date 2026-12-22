@@ -1,5 +1,13 @@
 --[[
-	created by GrimCat
+	GrimCat · menú hacker (LocalScript)
+	Pégalo en: StarterPlayer > StarterPlayerScripts. Es el único script que necesitas.
+
+	Controles
+	  X o el botón >_       abrir / cerrar (cada jugador la cambia en Config > Interfaz)
+	  clic en un interruptor  encender / apagar un módulo
+
+	Las configs guardadas en los slots duran mientras el jugador está en el servidor.
+	Un LocalScript no puede guardar datos entre partidas (eso solo lo hace el servidor).
 ]]
 
 local Players = game:GetService("Players")
@@ -105,6 +113,8 @@ local CONFIG = {
 		-- ESP
 		ESPMaxDistance = 500, ESPFill = 0.65, TracerOrigin = "Arriba", ESPWeapon = true,
 		ESPShow = "Todos", -- "Todos", "Jugadores" o "NPCs"
+		ESPVisColor = true, -- color según si lo tienes a la vista o detrás de una pared
+		ESPPerf = false,    -- los objetivos lejanos se actualizan con menos frecuencia
 		ESPEnemyColor = 1, ESPAllyColor = 2, ESPNPCColor = 3, -- posición en ESP.Palette
 		RadarRange = 150,
 		-- Mira
@@ -164,6 +174,8 @@ local CONFIG = {
 			-- Enemy, Ally y NPC los elige cada jugador en Visuales > Colores del ESP
 			Priority = Color3.fromRGB(255, 215, 0),  -- jugadores "fijados"
 			Ignored = Color3.fromRGB(140, 140, 150), -- jugadores "ignorados"
+			Visible = Color3.fromRGB(70, 255, 120),  -- a la vista (Color por visibilidad)
+			Hidden = Color3.fromRGB(255, 70, 85),    -- detrás de una pared
 		},
 		-- Colores que se pueden elegir en el menú. Cambia los que quieras (caben 7).
 		Palette = {
@@ -575,6 +587,7 @@ local humanoids = {}          -- [Humanoid] = conexiones de ese Humanoid
 local humanoidListeners = {}  -- fn(hum, conns) al registrar uno nuevo
 local espRemove               -- la define el módulo ESP
 local syncNPCs
+local headSizes = setmetatable({}, { __mode = "k" }) -- [Head] = tamaño real (módulo Hitbox)
 do
 	local playerConns = {}    -- [Player] = { player = {}, char = {} }
 	local npcConns = {}
@@ -938,7 +951,9 @@ do
 	local seenModels = {}      -- modelos ya dibujados en este frame
 	local freeHighlights = {}  -- Highlight libres para reutilizar
 	local effects = nil        -- carpeta de los Highlight
-	local frameId = 0
+	local frameId = 0          -- sube cada vez que se reúnen los objetivos
+	local tick = 0             -- sube cada frame
+	local slot = 0
 	local active = false
 
 	local HP_LOW = Color3.fromRGB(255, 70, 70)
@@ -969,6 +984,7 @@ do
 		local e = espEntries[hum]
 		if not e then return end
 		espEntries[hum] = nil
+		e.dead = true
 		releaseHighlight(e)
 		for _, key in ipairs(FRAME_KEYS) do
 			if e[key] then e[key]:Destroy() end
@@ -977,6 +993,7 @@ do
 
 	onCleanup(function()
 		for hum in pairs(espEntries) do espRemove(hum) end
+		table.clear(targets)
 		table.clear(freeHighlights)
 		if effects then
 			effects:Destroy()
@@ -1008,6 +1025,69 @@ do
 		e.hl.OutlineColor = e.color
 	end
 
+	-- Cada cuántos frames se redibuja un objetivo (solo en modo rendimiento)
+	local function drawEvery(dist)
+		if not S.ESPPerf or dist < 100 then return 1 end
+		return dist < 250 and 2 or 4
+	end
+
+	-- Tamaño real del cuerpo, en el espacio del root. Sin accesorios ni armas.
+	local function updateSize(e, now)
+		if e.size and now < e.nextSize then return end
+		e.nextSize = now + (S.ESPPerf and 1.5 or 0.5)
+		local inv = e.root.CFrame:Inverse()
+		local lo, hi
+		local count = 0
+		for _, part in ipairs(e.model:GetChildren()) do
+			if part:IsA("BasePart") and part ~= e.root then
+				local cf = inv * part.CFrame
+				local s = (headSizes[part] or part.Size) / 2
+				local half = cf.XVector:Abs() * s.X + cf.YVector:Abs() * s.Y + cf.ZVector:Abs() * s.Z
+				lo = lo and lo:Min(cf.Position - half) or cf.Position - half
+				hi = hi and hi:Max(cf.Position + half) or cf.Position + half
+				count += 1
+			end
+		end
+		if count >= 2 then
+			e.center, e.size = (lo + hi) / 2, hi - lo
+		else
+			-- Modelos con las piezas en subcarpetas o de una sola pieza
+			local cf, size = e.model:GetBoundingBox()
+			e.center, e.size = inv * cf.Position, size
+		end
+	end
+
+	-- ¿Hay línea recta desde la cámara? Las piezas invisibles no tapan.
+	local sightParams = RaycastParams.new()
+	sightParams.FilterType = Enum.RaycastFilterType.Exclude
+	sightParams.IgnoreWater = true
+	local function canSee(from, part, model)
+		local goal = part.Position
+		for _ = 1, 4 do
+			local dir = goal - from
+			local hit = workspace:Raycast(from, dir, sightParams)
+			if not hit or hit.Instance:IsDescendantOf(model) then return true end
+			if hit.Instance.Transparency < 0.9 or dir.Magnitude < 0.1 then return false end
+			from = hit.Position + dir.Unit * 0.05
+		end
+		return false
+	end
+
+	local function updateColor(e, camPos, now)
+		if not S.ESPVisColor or e.flag then
+			e.color = e.baseColor
+			return
+		end
+		if not e.nextSight or now >= e.nextSight then
+			local wait = (S.ESPPerf and e.dist > 100) and 0.4 or 0.12
+			e.nextSight = now + wait * (0.75 + math.random() * 0.5) -- repartidos entre frames
+			local head = e.model:FindFirstChild("Head")
+			e.visible = canSee(camPos, e.root, e.model)
+				or (head ~= nil and head:IsA("BasePart") and canSee(camPos, head, e.model))
+		end
+		e.color = e.visible and CONFIG.ESP.Colors.Visible or CONFIG.ESP.Colors.Hidden
+	end
+
 	-- Nombre / distancia / arma / vida
 	local function drawTag(e, cam)
 		if not (S.ESPNames or S.ESPHealth) then hide(e.tag) return end
@@ -1028,9 +1108,11 @@ do
 			e.hpFill = new("Frame", { BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = e.hpBack })
 		end
 
+		-- Justo encima de la cabeza, sea cual sea el tamaño del personaje
 		local head = e.model:FindFirstChild("Head")
 		local anchor = head and head:IsA("BasePart") and head or e.root
-		local pos = cam:WorldToViewportPoint(anchor.Position + Vector3.new(0, 1.5, 0))
+		local height = anchor == e.root and e.center.Y + e.size.Y / 2 or (headSizes[anchor] or anchor.Size).Y / 2
+		local pos = cam:WorldToViewportPoint(anchor.Position + Vector3.new(0, height + 0.8, 0))
 		e.tag.Visible = pos.Z > 0
 		if pos.Z <= 0 then return end
 		e.tag.Position = UDim2.fromOffset(pos.X, pos.Y)
@@ -1059,7 +1141,7 @@ do
 		end
 	end
 
-	-- Cajas 2D
+	-- Cajas 2D: encierran en pantalla las 8 esquinas del cuerpo
 	local function drawBox(e, cam, pos, on)
 		if not on then hide(e.box) return end
 		if not e.box then
@@ -1070,11 +1152,26 @@ do
 		end
 		e.box.Visible = pos.Z > 0
 		if pos.Z <= 0 then return end
-		local top = cam:WorldToViewportPoint(e.root.Position + Vector3.new(0, 3, 0))
-		local bottom = cam:WorldToViewportPoint(e.root.Position - Vector3.new(0, 3.5, 0))
-		local h = math.max(math.abs(bottom.Y - top.Y), 4)
-		e.box.Size = UDim2.fromOffset(h * 0.6, h)
-		e.box.Position = UDim2.fromOffset(pos.X, (top.Y + bottom.Y) / 2)
+		local cf = e.root.CFrame * CFrame.new(e.center)
+		local half = e.size / 2
+		local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+		for x = -1, 1, 2 do
+			for y = -1, 1, 2 do
+				for z = -1, 1, 2 do
+					local p = cam:WorldToViewportPoint(cf * Vector3.new(half.X * x, half.Y * y, half.Z * z))
+					if p.Z > 0 then
+						minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
+						minY, maxY = math.min(minY, p.Y), math.max(maxY, p.Y)
+					end
+				end
+			end
+		end
+		if minX > maxX then
+			e.box.Visible = false
+			return
+		end
+		e.box.Size = UDim2.fromOffset(math.max(maxX - minX, 3), math.max(maxY - minY, 4))
+		e.box.Position = UDim2.fromOffset((minX + maxX) / 2, (minY + maxY) / 2)
 		e.boxStroke.Color = e.color
 	end
 
@@ -1168,14 +1265,17 @@ do
 						seenModels[model] = true
 						local e = espEntries[hum]
 						if not e then
-							e = { model = model, hum = hum }
+							slot += 1
+							e = { model = model, hum = hum, slot = slot }
 							espEntries[hum] = e
 						end
 						local flag = flagOf(model)
+						if not e.shown then e.fresh = true end
 						e.shown = true
 						e.frame = frameId
+						e.flag = flag
 						e.root, e.dist = root, dist
-						e.color = (flag == "priority" and CONFIG.ESP.Colors.Priority)
+						e.baseColor = (flag == "priority" and CONFIG.ESP.Colors.Priority)
 							or (flag == "ignore" and CONFIG.ESP.Colors.Ignored)
 							or CONFIG.ESP.Colors[kind]
 						-- Orden para repartir siluetas: fijados, luego los más cercanos.
@@ -1194,24 +1294,35 @@ do
 			if active then
 				active = false
 				for _, e in pairs(espEntries) do hideEntry(e) end
+				table.clear(targets)
+				table.clear(seenModels)
 			end
 			return
 		end
-		active = true
 
-		frameId += 1
+		tick += 1
+		local now = os.clock()
+		local camPos = cam.CFrame.Position
 		if S.ESPHighlight then ensureEffects() end
-		collectTargets(cam.CFrame.Position)
 
-		-- Fuera de rango o que ya no son objetivo
-		for _, e in pairs(espEntries) do
-			if e.shown and e.frame ~= frameId then hideEntry(e) end
+		-- En modo rendimiento la lista de objetivos se rehace cada 6 frames
+		if not active or not S.ESPPerf or tick % 6 == 0 then
+			active = true
+			frameId += 1
+			collectTargets(camPos)
+			-- Fuera de rango o que ya no son objetivo
+			for _, e in pairs(espEntries) do
+				if e.shown and e.frame ~= frameId then hideEntry(e) end
+			end
+			if S.ESPHighlight and #targets > MAX_HIGHLIGHTS then
+				table.sort(targets, function(a, b) return a.rank < b.rank end)
+			end
 		end
+		-- Se liberan antes de repartir: así nunca existen más de MAX_HIGHLIGHTS
+		for i = MAX_HIGHLIGHTS + 1, #targets do releaseHighlight(targets[i]) end
 
-		if S.ESPHighlight and #targets > MAX_HIGHLIGHTS then
-			table.sort(targets, function(a, b) return a.rank < b.rank end)
-			-- Se liberan antes de repartir: así nunca existen más de MAX_HIGHLIGHTS
-			for i = MAX_HIGHLIGHTS + 1, #targets do releaseHighlight(targets[i]) end
+		if S.ESPVisColor then
+			sightParams.FilterDescendantsInstances = { cam, player.Character }
 		end
 
 		local vp = cam.ViewportSize
@@ -1220,17 +1331,21 @@ do
 			or Vector2.new(vp.X / 2, vp.Y - 8)
 
 		for i, e in ipairs(targets) do
-			local pos = cam:WorldToViewportPoint(e.root.Position)
 			local hasHighlight = S.ESPHighlight and i <= MAX_HIGHLIGHTS
-			drawHighlight(e, hasHighlight)
-			-- Sin hueco para silueta: se marca con una caja
-			drawBox(e, cam, pos, S.ESPBoxes or (S.ESPHighlight and not hasHighlight))
-			drawTag(e, cam)
-			drawTracer(e, pos, origin)
-			drawArrow(e, cam, pos, vp)
+			local due = e.fresh or (tick + e.slot) % drawEvery(e.dist) == 0
+			if not e.dead and (due or hasHighlight ~= (e.hl ~= nil)) then
+				e.fresh = false
+				local pos = cam:WorldToViewportPoint(e.root.Position)
+				updateSize(e, now)
+				updateColor(e, camPos, now)
+				drawHighlight(e, hasHighlight)
+				-- Sin hueco para silueta: se marca con una caja
+				drawBox(e, cam, pos, S.ESPBoxes or (S.ESPHighlight and not hasHighlight))
+				drawTag(e, cam)
+				drawTracer(e, pos, origin)
+				drawArrow(e, cam, pos, vp)
+			end
 		end
-		table.clear(seenModels)
-		table.clear(targets) -- no retener personajes entre frames
 	end
 end
 
@@ -1669,7 +1784,7 @@ end
 
 -- Hitbox: cabezas más grandes en tu pantalla (más fácil acertar)
 do
-	local original = setmetatable({}, { __mode = "k" }) -- [Head] = tamaño original
+	local original = headSizes -- [Head] = tamaño original
 	local function restore(head)
 		if head.Parent then
 			head.Size = original[head]
@@ -2688,7 +2803,7 @@ do
 	local sec = makeSection(left, "ESP")
 	makeSegment(sec, "ESPShow", "Mostrar", { "Todos", "Jugadores", "NPCs" }, "Elige a quién se le dibuja el ESP.")
 	makeToggle(sec, "ESPHighlight", "Siluetas", "Contorno de color a través de las paredes.")
-	makeToggle(sec, "ESPBoxes", "Cajas", "Recuadro alrededor de cada objetivo.")
+	makeToggle(sec, "ESPBoxes", "Cajas", "Recuadro ajustado al tamaño de cada objetivo.")
 	makeToggle(sec, "ESPNames", "Nombre y distancia")
 	makeToggle(sec, "ESPWeapon", "Mostrar arma", "Agrega al nombre el arma que tiene en la mano.")
 	makeToggle(sec, "ESPHealth", "Barras de vida")
@@ -2698,7 +2813,10 @@ do
 	makeSlider(sec, "ESPFill", "Relleno", 0, 1, 0.05, function(v) return fmtInt((1 - v) * 100) .. "%" end, "Qué tan sólida se ve la silueta.")
 	makeSlider(sec, "ESPMaxDistance", "Distancia máx.", 50, 1000, 25, fmtStuds)
 
+	makeToggle(sec, "ESPPerf", "Modo rendimiento", "Los objetivos lejanos se actualizan menos. Úsalo si te bajan los FPS.")
+
 	sec = makeSection(left, "Colores del ESP")
+	makeToggle(sec, "ESPVisColor", "Color por visibilidad", "Verde: lo tienes a la vista. Rojo: está detrás de una pared. Apágalo para usar los colores de abajo.")
 	makeSwatches(sec, "ESPEnemyColor", "Enemigos", CONFIG.ESP.Palette)
 	makeSwatches(sec, "ESPAllyColor", "Aliados", CONFIG.ESP.Palette)
 	makeSwatches(sec, "ESPNPCColor", "NPCs", CONFIG.ESP.Palette)
