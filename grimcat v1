@@ -5,7 +5,7 @@
 	Pégalo en: StarterPlayer > StarterPlayerScripts. Es el único script que necesitas.
 
 	Controles
-	  X o el botón >_       abrir / cerrar (cada jugador la cambia en Config > Interfaz)
+	  X (en celular, el gato)  abrir / cerrar (cada jugador la cambia en Config > Interfaz)
 	  clic en un interruptor  encender / apagar un módulo
 
 	Las configs guardadas en los slots duran mientras el jugador está en el servidor.
@@ -63,7 +63,7 @@ local CONFIG = {
 	Key = {
 		Enabled = true,
 		Keys = {
-			{ Key = "GC-7R4M-K9P2-W8X4", Start = "2026-12-22", Days = 1 },
+			{ Key = "CAMBIA-1DIA", Start = "2026-12-22", Days = 1 },
 			{ Key = "CAMBIA-3DIAS", Start = "2026-12-22", Days = 3 },
 			{ Key = "CAMBIA-7DIAS", Start = "2026-12-22", Days = 7 },
 			{ Key = "CAMBIA-1MES", Start = "2026-12-22", Days = 30 },
@@ -165,6 +165,7 @@ local CONFIG = {
 		Accent = 1, UIScale = 1, Notifications = true, ArrayList = false,
 		-- Posición de cada pieza del HUD (false = la original)
 		HudWatermark = false, HudRadar = false, HudKills = false, HudTarget = false,
+		MenuButton = false, -- botón del gato en la esquina; sin teclado (celular) sale siempre
 		Watermark = false, WatermarkBG = true, WatermarkInfo = true, -- Watermark: logo con FPS, ping y hora
 	},
 
@@ -3574,6 +3575,7 @@ do
 	makeKeybind(sec, "Menu", "Abrir menú", "Clic y pulsa la tecla que quieras. Esc cancela.")
 	makeSlider(sec, "UIScale", "Tamaño", 0.75, 1.25, 0.05, fmtPct, "Si no cabe en tu pantalla, se encoge solo.")
 	makeButton(sec, "Mover HUD", function() live.startHudEdit() end, nil, "Arrastra el radar, el contador, la marca de agua y la info del objetivo.")
+	makeToggle(sec, "MenuButton", "Botón del gato", "El botón de abajo a la izquierda. En celular sale siempre.")
 	makeToggle(sec, "Notifications", "Notificaciones")
 	makeToggle(sec, "ArrayList", "Lista de módulos", "Los módulos activos, arriba a la derecha.")
 
@@ -3772,9 +3774,15 @@ end
 ----------------------------------------------------------------------
 local fab = new("TextButton", { -- botón de la esquina (útil en móvil)
 	Text = "", AutoButtonColor = false, BackgroundColor3 = THEME.Bg, AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 14, 1, -14), Size = UDim2.fromOffset(44, 44), Parent = gui,
+	Position = UDim2.new(0, 14, 1, -14), Size = UDim2.fromOffset(44, 44), Visible = false, Parent = gui,
 })
 corner(fab, 12)
+-- Sin teclado es la única forma de abrir el menú, así que ahí no se puede quitar
+APPLY.MenuButton = function()
+	fab.Visible = S.MenuButton or not UserInputService.KeyboardEnabled
+end
+APPLY.MenuButton()
+connect(UserInputService:GetPropertyChangedSignal("KeyboardEnabled"), function() APPLY.MenuButton() end)
 local fabStroke = stroke(fab, WHITE, 1.5)
 accentGradient(fabStroke, 45)
 do
@@ -3910,7 +3918,7 @@ local function playLoader(onReveal)
 		if not screen.Parent then return end
 		hud.Enabled = true
 		tracerLayer.Parent.Enabled = true
-		fab.Visible = true
+		APPLY.MenuButton()
 		shade.Active = false
 		onReveal()
 		tween(shade, 1, { GroupTransparency = 1 }, SINE, INOUT)
@@ -4753,5 +4761,5 @@ updateWatermark(0)
 selectTab("Combate")
 setOpen(CONFIG.StartOpen)
 logLine("sesión iniciada  ·  @" .. player.Name)
-notify(CONFIG.Title .. " cargado", "Pulsa " .. keyText(KEYBINDS.Menu) .. " o el botón del gato para "
-	.. (live.unlocked and "abrir el menú." or "poner tu key."))
+notify(CONFIG.Title .. " cargado", (UserInputService.KeyboardEnabled and "Pulsa " .. keyText(KEYBINDS.Menu)
+	or "Toca el botón del gato") .. " para " .. (live.unlocked and "abrir el menú." or "poner tu key."))
