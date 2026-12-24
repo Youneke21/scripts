@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint MultiLineStatement
 --[[
 	GrimCat · menú hacker (LocalScript)
 	Pégalo en: StarterPlayer > StarterPlayerScripts. Es el único script que necesitas.
@@ -55,12 +57,40 @@ local CONFIG = {
 		Menu = Enum.KeyCode.X,  -- abrir/cerrar menú
 	},
 
+	-- Key para desbloquear el menú. Cada key funciona desde Start (año-mes-día) y dura Days días.
+	-- Mientras no venza, el jugador puede salir, volver y escribirla otra vez.
+	-- Las que empiezan con CAMBIA se ignoran.
+	Key = {
+		Enabled = true,
+		Keys = {
+			{ Key = "CAMBIA-1DIA", Start = "2026-12-22", Days = 1 },
+			{ Key = "CAMBIA-3DIAS", Start = "2026-12-22", Days = 3 },
+			{ Key = "CAMBIA-7DIAS", Start = "2026-12-22", Days = 7 },
+			{ Key = "CAMBIA-1MES", Start = "2026-12-22", Days = 30 },
+		},
+		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12345678, 87654321 }
+		Friends = {},
+		OwnerFree = false, -- true = el dueño del juego entra sin key; false = también le sale el panel
+		TimeZone = -6, -- a qué hora local empieza el día: -6 = centro de México, 1 = España en invierno
+		MaxTries = 5,  -- intentos antes de tener que esperar
+		WaitTime = 30, -- segundos de espera
+		Note = "Hay keys escondidas en el mapa. Cada una sirve hasta que se vence.",
+		Hints = { -- salen en "Conseguir key", una por clic. Cámbialas por las de tu mapa
+			"Hay varias escondidas en el mapa y cada una dura distinto.",
+			"No están a simple vista, busca con calma.",
+		},
+		Parts = {},        -- nombres de los objetos donde están las keys: activa el botón "Rastrear"
+		ScanCooldown = 10, -- segundos entre rastreos
+	},
+
 	-- Pantalla de carga (la primera vez que se abre el menú)
 	Loading = {
 		Enabled = true,
 		Duration = 2.4, -- segundos que tarda la barra
 		Blur = 24,      -- desenfoque del fondo (0 a 56)
 	},
+
+	MouseText = "grimcat.win", -- texto bajo el mouse ("" = sin texto)
 
 	SessionSlots = 3, -- slots de config en Config (duran la partida)
 
@@ -110,6 +140,8 @@ local CONFIG = {
 		AimActivation = "Al apuntar", -- "Al apuntar" (clic der. / L2) o "Siempre"
 		AimPrediction = 0,          -- segundos de adelanto según la velocidad del objetivo
 		AimShowCone = true,         -- dibujar el círculo de FOV
+		ConeColor = 1,              -- color del círculo: posición en ESP.Palette, o un Color3
+		ConeFill = 0.45,            -- qué tan sólido es el vidrio: 0 = solo el borde
 		-- Triggerbot
 		TriggerDelay = 0.06, TriggerRate = 8,
 		-- Objetivos
@@ -124,6 +156,7 @@ local CONFIG = {
 		RadarRange = 150,
 		-- Mira
 		CrosshairStyle = "Cruz", CrosshairSize = 8, CrosshairGap = 4,
+		MouseFx = true, MouseFxSpeed = 1, -- palitos que giran alrededor del mouse
 		-- Mundo
 		XRayAmount = 0.6, GravityValue = 80,
 		-- Jugador
@@ -175,7 +208,7 @@ local CONFIG = {
 	end,
 
 	ESP = {
-		PerfHighlights = 12, -- siluetas en modo rendimiento (son lo que más pesa en la gráfica)
+		PerfHighlights = 6,  -- siluetas en modo rendimiento (son lo que más pesa en la gráfica)
 		MaxHighlights = 31, -- siluetas a la vez; los demás objetivos usan caja
 		Colors = {
 			-- Enemy, Ally, NPC, Visible y Hidden los elige cada jugador en Visuales > Colores del ESP
@@ -427,13 +460,30 @@ local hud = new("ScreenGui", {
 	Name = CONFIG.Gui.HudName, ResetOnSpawn = false, IgnoreGuiInset = true,
 	DisplayOrder = 990, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = playerGui,
 })
-local tracerLayer = new("Frame", { Name = "Tracers", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = hud })
+-- El ESP va en su propia ScreenGui: así, al moverse, no obliga a repintar el resto del HUD
+local tracerLayer = new("Frame", {
+	Name = "Tracers", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+	Parent = new("ScreenGui", {
+		Name = CONFIG.Gui.HudName .. "Layer", ResetOnSpawn = false, IgnoreGuiInset = true,
+		DisplayOrder = 989, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = playerGui,
+	}),
+})
 
 local coneCircle = new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false, Parent = hud,
 })
 corner(coneCircle)
-local coneStroke = new("UIStroke", { Thickness = 1.5, Transparency = 0.25, Parent = coneCircle })
+local coneStroke = new("UIStroke", { Thickness = 1.5, Transparency = 0.15, Parent = coneCircle })
+-- Vidrio de color: más vivo arriba a la izquierda, ahumado abajo, con un brillo encima
+new("UIGradient", {
+	Rotation = 35, Color = ColorSequence.new(WHITE, Color3.fromRGB(95, 85, 110)), Parent = coneCircle,
+})
+corner(new("Frame", { Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = coneCircle }))
+new("UIGradient", {
+	Rotation = 70, Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(0.4, 0.96), NumberSequenceKeypoint.new(1, 1),
+	}), Parent = coneCircle.Shine,
+})
 
 local topRight = new("Frame", {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 62),
@@ -963,7 +1013,13 @@ local function coneStep(cam, screenPoint)
 	local radius = math.tan(math.rad(S.AimFOV)) / math.tan(math.rad(cam.FieldOfView / 2)) * (cam.ViewportSize.Y / 2)
 	coneCircle.Size = UDim2.fromOffset(radius * 2, radius * 2)
 	coneCircle.Position = UDim2.fromOffset(screenPoint.X, screenPoint.Y)
-	coneStroke.Color = aim.target and THEME.Danger or THEME.Accent
+	local color = typeof(S.ConeColor) == "Color3" and S.ConeColor or CONFIG.ESP.Palette[S.ConeColor][2]
+	coneStroke.Color = color
+	coneStroke.Thickness = aim.target and 2.5 or 1.5
+	coneCircle.BackgroundColor3 = color
+	-- Con un objetivo fijado el vidrio se marca más
+	coneCircle.BackgroundTransparency = 1 - math.min(S.ConeFill * (aim.target and 1.5 or 1), 1)
+	coneCircle.Shine.Visible = S.ConeFill > 0
 end
 
 ----------------------------------------------------------------------
@@ -3118,7 +3174,9 @@ do
 	makeSegment(sec, "AimActivation", "Se activa", { "Al apuntar", "Siempre" }, "Al apuntar: solo con clic derecho / L2. En móvil siempre está activo.")
 	makeSlider(sec, "AimPrediction", "Predicción", 0, 0.25, 0.01, fmtSec, "Apunta adonde estará el enemigo si se está moviendo.")
 	makeSlider(sec, "AimFriction", "Pegajosidad", 0, 0.9, 0.05, fmtPct, "Baja tu sensibilidad cuando la mira pasa sobre un enemigo.")
-	makeToggle(sec, "AimShowCone", "Mostrar círculo de FOV")
+	makeToggle(sec, "AimShowCone", "Mostrar círculo de FOV", "Sale cuando el aimbot está encendido.")
+	makeSwatches(sec, "ConeColor", "Color", CONFIG.ESP.Palette)
+	makeSlider(sec, "ConeFill", "Vidrio", 0, 1, 0.05, fmtPct, "Qué tan sólido se ve el relleno del círculo.")
 
 	if MODULES.TriggerBot.Available then
 		sec = makeSection(right, "Triggerbot")
@@ -3181,6 +3239,10 @@ do
 	makeSlider(sec, "CrosshairGap", "Separación", 0, 12, 1, fmtInt)
 	makeToggle(sec, "Hitmarker", "Hitmarker", "Marca una X en la mira cada vez que le das a alguien.")
 	makeToggle(sec, "DamageNumbers", "Números de daño", "El daño que haces flota sobre el enemigo.")
+
+	sec = makeSection(right, "Mouse")
+	makeToggle(sec, "MouseFx", "Mouse animado", "Palitos que giran y cambian de color alrededor del mouse.")
+	makeSlider(sec, "MouseFxSpeed", "Velocidad", 0.25, 3, 0.25, function(v) return string.format("%.2fx", v) end)
 
 	sec = makeSection(right, "HUD")
 	makeToggle(sec, "TargetHUD", "Info del objetivo", "Tarjeta bajo la mira con nombre, vida, distancia y arma del enemigo.")
@@ -3522,6 +3584,9 @@ do
 
 	sec = makeSection(right, "Sistema")
 	makeButton(sec, "Apagar todos los módulos", function() panic() end)
+	if CONFIG.Key.Enabled then
+		makeButton(sec, "Poner otra key", function() live.redeemMore() end, nil, "Si dura más que la actual, te quedas con esa.")
+	end
 	makeButton(sec, "Restablecer todo", resetAll, true, "Vuelve a los valores por defecto.")
 	makeButton(sec, "Cerrar GrimCat", function() live.cleanup() end, true, "Apaga todo y quita la interfaz.")
 end
@@ -3724,7 +3789,7 @@ local loading = false
 
 -- El menú pasa por este grupo mientras aparece o desaparece, para poder desvanecerlo entero
 local stage = new("CanvasGroup", {
-	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Parent = gui,
+	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Visible = false, Parent = gui,
 })
 
 subtitle.Text = CONFIG.Version .. "  ·  conectado"
@@ -3795,6 +3860,7 @@ local function playLoader(onReveal)
 	task.spawn(function()
 		-- Entrada
 		hud.Enabled = false
+		tracerLayer.Parent.Enabled = false
 		fab.Visible = false
 		tween(blur, 0.8, { Size = CONFIG.Loading.Blur }, SINE, INOUT)
 		tween(shade, 0.7, { GroupTransparency = 0 }, SINE, INOUT)
@@ -3843,6 +3909,7 @@ local function playLoader(onReveal)
 		task.wait(0.4)
 		if not screen.Parent then return end
 		hud.Enabled = true
+		tracerLayer.Parent.Enabled = true
 		fab.Visible = true
 		shade.Active = false
 		onReveal()
@@ -3857,6 +3924,10 @@ end
 
 local function setOpen(open)
 	if loading then return end
+	if open and not live.unlocked then
+		live.toggleKey()
+		return
+	end
 	if open and not booted then
 		booted = true
 		if CONFIG.Loading.Enabled then
@@ -3873,6 +3944,7 @@ local function setOpen(open)
 	tip.Visible = false
 	live.closePicker()
 	if open and hudEdit.on then live.stopHudEdit() end
+	if open then live.hideKey() end
 	fabStroke.Thickness = open and 2 or 1.5
 	if not open and not main.Visible then return end
 
@@ -3882,19 +3954,523 @@ local function setOpen(open)
 		mainScale.Scale = target * 0.93
 		main.Visible = true
 	end
+	stage.Visible = true
 	main.Parent = stage
 	tween(mainScale, open and 0.6 or 0.4, { Scale = open and target or target * 0.95 })
-	local fade = tween(stage, open and 0.45 or 0.35, { GroupTransparency = open and 0 or 1 },
-		Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local fadeTime, fadeGoal = open and 0.45 or 0.35, { GroupTransparency = open and 0 or 1 }
+	local fade = tween(stage, fadeTime, fadeGoal, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	fade.Completed:Once(function(state)
 		if state ~= Enum.PlaybackState.Completed or isOpen ~= open or not gui.Parent then return end
 		if not open then main.Visible = false end
 		main.Parent = gui -- fuera del grupo el texto se ve más nítido
+		stage.Visible = false -- un grupo a pantalla completa gasta gráfica aunque esté vacío
 	end)
 end
 
 fab.Activated:Connect(function() setOpen(not isOpen) end)
 closeBtn.Activated:Connect(function() setOpen(false) end)
+
+live.hideKey = function() end
+live.redeemMore = function()
+	setOpen(false)
+	live.toggleKey()
+end
+
+----------------------------------------------------------------------
+-- KEY: hay que escribirla para poder abrir el menú
+----------------------------------------------------------------------
+-- (en su propia función: Luau admite 200 variables locales por función)
+task.spawn(function()
+	local KEY = CONFIG.Key
+	local CREAM, GREY = Color3.fromRGB(240, 236, 226), Color3.fromRGB(166, 168, 176)
+	local GREEN = Color3.fromRGB(120, 220, 160)
+	local SINE, INOUT = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+	live.unlocked = not KEY.Enabled
+
+	-- Tiempo restante en texto corto
+	local function timeText(seconds)
+		local minutes = math.max(1, math.floor(seconds / 60))
+		local hours, days = math.floor(minutes / 60), math.floor(minutes / 1440)
+		if days > 0 then return days .. " d " .. hours % 24 .. " h" end
+		if hours > 0 then return hours .. " h " .. minutes % 60 .. " min" end
+		return minutes .. " min"
+	end
+
+	-- [KEYS]
+	-- No distingue mayúsculas ni espacios
+	local function clean(text)
+		return string.upper((string.gsub(text, "%s+", "")))
+	end
+	-- Hora del servidor: cambiar el reloj de la PC no alarga la key
+	local function now()
+		return workspace:GetServerTimeNow()
+	end
+	local keys = {}
+	for _, info in ipairs(KEY.Enabled and KEY.Keys or {}) do
+		local id = clean(info.Key)
+		local y, m, d = string.match(info.Start or "", "^(%d+)-(%d+)-(%d+)$")
+		if string.sub(id, 1, 6) == "CAMBIA" then
+			warn("[GrimCat] Key de ejemplo sin cambiar, se ignora: " .. info.Key)
+		elseif not y or type(info.Days) ~= "number" then
+			warn("[GrimCat] Key mal escrita (revisa Start y Days), se ignora: " .. info.Key)
+		elseif id ~= "" then
+			local start = DateTime.fromUniversalTime(tonumber(y), tonumber(m), tonumber(d)).UnixTimestamp
+				- KEY.TimeZone * 3600
+			keys[id] = { from = start, till = start + info.Days * 86400 }
+		end
+	end
+	local fails = 0
+	local function redeem(text)
+		local info, time = keys[clean(text)], now()
+		if info and time >= info.till then return { ok = false, reason = "expired" } end
+		if info and time >= info.from then
+			fails = 0
+			return { ok = true, active = true, left = info.till - time }
+		end
+		fails += 1
+		if fails >= KEY.MaxTries then
+			fails = 0
+			return { ok = false, reason = "blocked", wait = KEY.WaitTime }
+		end
+		return { ok = false, reason = "invalid", triesLeft = KEY.MaxTries - fails }
+	end
+	local function isFriend()
+		return (KEY.OwnerFree and game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId)
+			or table.find(KEY.Friends, player.UserId) ~= nil
+	end
+	-- [/KEYS]
+
+	local forever, deadline = false, nil
+	local function paintAccess()
+		if not KEY.Enabled then return end
+		subtitle.Text = CONFIG.Version .. "  ·  " .. (forever and "de por vida"
+			or deadline and "te quedan " .. timeText(deadline - os.clock()) or "bloqueado")
+	end
+	local function setAccess(access)
+		live.unlocked = access.active == true
+		forever = access.forever == true
+		-- Si ya tenía una key que dura más, se queda con esa
+		deadline = live.unlocked and not forever and math.max(deadline or 0, os.clock() + access.left) or nil
+		paintAccess()
+	end
+
+	------------------------------------------------------------------
+	-- Fondo y tarjeta (mismo vidrio ahumado del menú)
+	------------------------------------------------------------------
+	local KW, KH, M = 430, 444, 27
+	local INNER = KW - M * 2
+	local shade = new("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(18, 19, 22), BackgroundTransparency = 1,
+		BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 34, Parent = gui,
+	})
+	new("UIGradient", {
+		Rotation = 125, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(150, 150, 155)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+		}), Parent = shade,
+	})
+	local panel = new("CanvasGroup", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(KW, KH),
+		BackgroundColor3 = Color3.fromRGB(23, 24, 28), BackgroundTransparency = 0.04, BorderSizePixel = 0,
+		GroupTransparency = 1, Active = true, Visible = false, ZIndex = 35, Parent = gui,
+	})
+	corner(panel, 22)
+	stroke(panel, WHITE).Transparency = 0.84
+	local scale = new("UIScale", { Parent = panel })
+
+	local function label(parent, y, h, value, font, size, color)
+		return new("TextLabel", {
+			Position = UDim2.fromOffset(M, y), Size = UDim2.fromOffset(INNER, h), BackgroundTransparency = 1, Text = value,
+			Font = font, TextSize = size, TextColor3 = color, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = parent,
+		})
+	end
+
+	-- Borde de vidrio: brilla arriba a la izquierda y se apaga hacia abajo
+	local function glassStroke(parent, thickness)
+		local st = stroke(parent, WHITE, thickness)
+		new("UIGradient", {
+			Rotation = 60, Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 0.3),
+			}), Parent = st,
+		})
+		return st
+	end
+
+	-- El fondo va en un Frame y el texto encima, para que el degradado no lo opaque
+	local LIGHT, SMOKE, LIT = 128, 76, 104 -- gris del botón principal, del normal y de la pestaña activa
+	local function button(parent, x, y, w, h, value, tone, size, callback)
+		local back = new("Frame", {
+			Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BorderSizePixel = 0,
+			BackgroundColor3 = Color3.fromRGB(tone, tone + 1, tone + 3), Parent = parent,
+		})
+		corner(back, 15)
+		new("UIGradient", {
+			Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(165, 165, 168)), Parent = back,
+		})
+		local st = glassStroke(back, 1)
+		local b = new("TextButton", {
+			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = value, Font = THEME.Bold, TextSize = size,
+			TextColor3 = CREAM, AutoButtonColor = false, Parent = back,
+		})
+		local item = { back = back, text = b, stroke = st, tone = tone }
+		local function shadeOf(extra)
+			local v = item.tone + extra
+			return Color3.fromRGB(v, v + 1, v + 3)
+		end
+		item.paint = function(extra) tween(back, 0.2, { BackgroundColor3 = shadeOf(extra or 0) }) end
+		b.MouseEnter:Connect(function() item.paint(16) end)
+		b.MouseLeave:Connect(function() item.paint(0) end)
+		b.Activated:Connect(callback)
+		return item
+	end
+
+	label(panel, 28, 32, "Desbloquea " .. CONFIG.Title, THEME.Bold, 24, CREAM)
+	label(panel, 66, 40, KEY.Note, THEME.Font, 14, GREY).Size = UDim2.fromOffset(INNER - 60, 40)
+	local logo = makeLogo(panel, 52)
+	logo.Position = UDim2.fromOffset(KW - M - 52, 28)
+
+	------------------------------------------------------------------
+	-- Dos pestañas: "Tengo la key" y "Conseguir key"
+	------------------------------------------------------------------
+	local pagesOf, tabs = {}, {}
+	for i = 1, 2 do
+		pagesOf[i] = new("CanvasGroup", {
+			Position = UDim2.fromOffset(0, 176), Size = UDim2.new(1, 0, 1, -176), BackgroundTransparency = 1,
+			GroupTransparency = i == 1 and 0 or 1, Visible = i == 1, Parent = panel,
+		})
+	end
+	local currentPage = 1
+	local function showPage(index)
+		currentPage = index
+		for i, tab in ipairs(tabs) do
+			tab.tone = i == index and LIT or SMOKE
+			tab.paint(0)
+			tab.stroke.Thickness = i == index and 2 or 1
+			pagesOf[i].Visible = i == index
+		end
+		local page = pagesOf[index]
+		page.GroupTransparency = 1
+		page.Position = UDim2.fromOffset(0, 184)
+		tween(page, 0.35, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 176) })
+	end
+	local half = (INNER - 8) / 2
+	tabs[1] = button(panel, M, 118, half, 46, "Tengo la key", LIT, 14, function() if currentPage ~= 1 then showPage(1) end end)
+	tabs[2] = button(panel, M + half + 8, 118, half, 46, "Conseguir key", SMOKE, 14, function() if currentPage ~= 2 then showPage(2) end end)
+	tabs[1].stroke.Thickness = 2
+	tabs[1].text.Modal = true -- libera el ratón en primera persona
+
+	-- Página 1: campo
+	local first = pagesOf[1]
+	label(first, 4, 18, "Key", THEME.Bold, 13, CREAM)
+	local field = new("Frame", {
+		Position = UDim2.fromOffset(M, 28), Size = UDim2.fromOffset(INNER, 46), BackgroundColor3 = Color3.fromRGB(37, 38, 42),
+		BorderSizePixel = 0, Parent = first,
+	})
+	corner(field, 13)
+	local fieldStroke = stroke(field, WHITE)
+	fieldStroke.Transparency = 0.82
+	-- Aro suave alrededor cuando estás escribiendo
+	local halo = new("Frame", {
+		Position = UDim2.fromOffset(-2, -2), Size = UDim2.new(1, 4, 1, 4), BackgroundTransparency = 1, Parent = field,
+	})
+	corner(halo, 15)
+	local haloStroke = stroke(halo, WHITE, 3)
+	haloStroke.Transparency = 1
+	local input = new("TextBox", {
+		Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -90, 1, 0), BackgroundTransparency = 1, Font = THEME.Medium,
+		TextSize = 14, TextColor3 = CREAM, Text = "", PlaceholderText = "Escribe tu key",
+		PlaceholderColor3 = Color3.fromRGB(118, 120, 126), TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false, ClipsDescendants = true, Parent = field,
+	})
+	local mask = new("TextLabel", {
+		Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -90, 1, 0), BackgroundTransparency = 1, Font = THEME.Medium,
+		TextSize = 14, TextColor3 = CREAM, Text = "", TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true, Visible = false, Parent = field,
+	})
+	input:GetPropertyChangedSignal("Text"):Connect(function()
+		mask.Text = string.rep("•", utf8.len(input.Text) or #input.Text)
+	end)
+	local eye = new("TextButton", {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 60, 1, 0),
+		BackgroundTransparency = 1, Text = "Ocultar", Font = THEME.Medium, TextSize = 12, TextColor3 = GREY, Parent = field,
+	})
+	eye.Activated:Connect(function()
+		mask.Visible = not mask.Visible
+		input.TextTransparency = mask.Visible and 1 or 0
+		eye.Text = mask.Visible and "Ver" or "Ocultar"
+	end)
+	local status = label(first, 84, 18, "", THEME.Font, 12, GREY)
+	local function say(message, color)
+		status.Text, status.TextColor3, status.TextTransparency = message, color or GREY, 1
+		tween(status, 0.25, { TextTransparency = 0 }, SINE)
+	end
+
+	------------------------------------------------------------------
+	-- Abrir y cerrar
+	------------------------------------------------------------------
+	local blocked, busy, shaking = false, false, false
+	local shown, blur = false, nil
+	local function setShown(on)
+		if shown == on then return end
+		shown = on
+		local target = math.clamp(math.min((gui.AbsoluteSize.X - 24) / KW, (gui.AbsoluteSize.Y - 24) / KH), 0.5, 1.1)
+		if on then
+			blur = blur or new("BlurEffect", { Size = 0, Parent = Lighting })
+			scale.Scale = target * 0.94
+			panel.Visible, shade.Visible = true, true
+		else
+			input:ReleaseFocus()
+		end
+		tween(scale, 0.5, { Scale = on and target or target * 0.96 })
+		local currentBlur = blur
+		tween(currentBlur, 0.6, { Size = on and 24 or 0 }, SINE, INOUT)
+		tween(shade, 0.5, { BackgroundTransparency = on and 0.25 or 1 }, SINE, INOUT)
+		tween(panel, 0.4, { GroupTransparency = on and 0 or 1 }, SINE, INOUT)
+		if not on then
+			task.delay(0.65, function()
+				if shown then return end
+				panel.Visible, shade.Visible = false, false
+				if blur == currentBlur then blur = nil end
+				currentBlur:Destroy()
+			end)
+		end
+	end
+	onCleanup(function()
+		shown = false
+		if blur then blur:Destroy() end
+	end)
+	live.toggleKey = function()
+		if not busy then setShown(not shown) end
+	end
+	live.hideKey = function() setShown(false) end
+	local function leave()
+		if not busy then setShown(false) end
+	end
+
+	local function shake()
+		if shaking then return end
+		shaking = true
+		task.spawn(function()
+			for _, x in ipairs({ 7, -6, 4, -2, 0 }) do
+				tween(panel, 0.06, { Position = UDim2.new(0.5, x, 0.5, 0) }, SINE)
+				task.wait(0.06)
+			end
+			shaking = false
+		end)
+	end
+	local function fieldLook(color, ring)
+		tween(fieldStroke, 0.2, { Color = color, Transparency = ring and 0.1 or 0.82 }, SINE)
+		tween(haloStroke, 0.2, { Color = color, Transparency = ring and 0.78 or 1 }, SINE)
+	end
+
+	------------------------------------------------------------------
+	-- Comprobar la key
+	------------------------------------------------------------------
+	local submit
+	local MESSAGES = {
+		expired = "Esa key ya venció. Busca una nueva.",
+	}
+	local function block(seconds)
+		blocked = true
+		say("Demasiados intentos. Espera un momento.", THEME.Warning)
+		for left = seconds, 1, -1 do
+			submit.text.Text = "Espera " .. left .. " s"
+			task.wait(1)
+			if not gui.Parent then return end
+		end
+		blocked = false
+		submit.text.Text = "Desbloquear"
+		fieldLook(WHITE, false)
+		say("Ya puedes intentarlo otra vez.")
+	end
+	local function try()
+		if blocked or busy or not shown then return end
+		if string.gsub(input.Text, "%s+", "") == "" then
+			say("Escribe una key primero.")
+			return
+		end
+		if forever then
+			say("Ya tienes acceso de por vida.")
+			return
+		end
+		busy = true
+		submit.text.Text = "Verificando..."
+		local typed = input.Text
+		task.wait(0.8)
+		if not gui.Parent then return end
+		local result = redeem(typed)
+
+		if result.ok then
+			setAccess(result)
+			input.Text = ""
+			submit.text.Text = "Desbloqueado"
+			fieldLook(GREEN, true)
+			say(forever and "Acceso de por vida." or "Key correcta. Te quedan " .. timeText(deadline - os.clock()) .. ".", GREEN)
+			task.wait(1.4)
+			if not gui.Parent then return end
+			busy = false
+			submit.text.Text = "Desbloquear"
+			fieldLook(WHITE, false)
+			setShown(false)
+			task.wait(0.3)
+			if gui.Parent then setOpen(true) end
+			return
+		end
+
+		busy = false
+		submit.text.Text = "Desbloquear"
+		fieldLook(THEME.Danger, true)
+		shake()
+		if result.reason == "blocked" then
+			block(result.wait)
+		elseif result.reason == "invalid" then
+			say("Key incorrecta." .. (result.triesLeft and " Intentos restantes: " .. result.triesLeft .. "." or ""), THEME.Danger)
+		else
+			say(MESSAGES[result.reason], THEME.Warning)
+		end
+	end
+	submit = button(first, M, 114, INNER, 60, "Desbloquear", LIGHT, 16, try)
+	button(first, M, 184, INNER, 52, "Seguir buscando", SMOKE, 15, leave)
+	input.Focused:Connect(function() fieldLook(WHITE, true) end)
+	input.FocusLost:Connect(function(enter)
+		fieldLook(WHITE, false)
+		if enter then try() end
+	end)
+
+	------------------------------------------------------------------
+	-- Página 2: pistas y rastreo
+	------------------------------------------------------------------
+	local second = pagesOf[2]
+	local hintTitle = label(second, 4, 18, "Pista", THEME.Bold, 13, CREAM)
+	local hintBox = new("Frame", {
+		Position = UDim2.fromOffset(M, 28), Size = UDim2.fromOffset(INNER, 74), BackgroundColor3 = Color3.fromRGB(37, 38, 42),
+		BorderSizePixel = 0, Parent = second,
+	})
+	corner(hintBox, 13)
+	stroke(hintBox, WHITE).Transparency = 0.82
+	local hint = new("TextLabel", {
+		Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -30, 1, 0), BackgroundTransparency = 1, Font = THEME.Medium,
+		TextSize = 14, TextColor3 = CREAM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "No hay pistas esta vez.", Parent = hintBox,
+	})
+	local function showHint(heading, message)
+		hintTitle.Text, hint.Text, hint.TextTransparency = heading, message, 1
+		tween(hint, 0.3, { TextTransparency = 0 }, SINE)
+	end
+	local index = 0
+	local function nextHint()
+		if #KEY.Hints == 0 then return end
+		index = index % #KEY.Hints + 1
+		showHint("Pista " .. index .. " de " .. #KEY.Hints, KEY.Hints[index])
+	end
+	nextHint()
+	button(second, M, 114, INNER, 60, "Otra pista", LIGHT, 16, nextHint)
+
+	if #KEY.Parts == 0 then
+		button(second, M, 184, INNER, 52, "Seguir buscando", SMOKE, 15, leave)
+	else
+		-- Dice qué tan cerca estás de la key más cercana
+		local nextScan = 0
+		button(second, M, 184, half, 52, "Rastrear", SMOKE, 15, function()
+			local left = math.ceil(nextScan - os.clock())
+			if left > 0 then
+				showHint("Rastreo", "Espera " .. left .. " s para volver a rastrear.")
+				return
+			end
+			nextScan = os.clock() + KEY.ScanCooldown
+			local root, dist = getRoot(), math.huge
+			for _, name in ipairs(KEY.Parts) do
+				local target = workspace:FindFirstChild(name, true)
+				local position = target and ((target:IsA("BasePart") and target.Position)
+					or (target:IsA("Model") and target:GetPivot().Position))
+				if position and root then dist = math.min(dist, (position - root.Position).Magnitude) end
+			end
+			if dist == math.huge then
+				showHint("Rastreo", "Sin señal en esta zona.")
+				return
+			end
+			showHint("Rastreo", dist < 30 and "¡Estás encima!" or dist < 100 and "Caliente, está cerca."
+				or dist < 220 and "Tibio, vas bien." or "Frío, está lejos.")
+		end)
+		button(second, M + half + 8, 184, half, 52, "Seguir buscando", SMOKE, 15, leave)
+	end
+
+	------------------------------------------------------------------
+	-- Amigos sin key y aviso cuando se termina el tiempo
+	------------------------------------------------------------------
+	if not KEY.Enabled then return end
+	if isFriend() then
+		setAccess({ active = true, forever = true })
+		return
+	end
+	paintAccess()
+	while gui.Parent do
+		task.wait(5)
+		if not gui.Parent then return end
+		if deadline and os.clock() >= deadline and not busy then
+			setAccess({ active = false })
+			if hudEdit.on then live.stopHudEdit() end
+			setOpen(false)
+			panic()
+			notify("Tu acceso terminó", "Busca otra key en el mapa.", THEME.Warning, 6)
+		else
+			paintAccess()
+		end
+	end
+end)
+
+----------------------------------------------------------------------
+-- MOUSE ANIMADO (Visuales > Mouse)
+----------------------------------------------------------------------
+task.spawn(function()
+	-- En su propia ScreenGui: queda encima del menú y no obliga a repintar lo demás
+	local layer = new("ScreenGui", {
+		Name = CONFIG.Gui.HudName .. "Cursor", ResetOnSpawn = false, IgnoreGuiInset = true,
+		DisplayOrder = 1002, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = false, Parent = playerGui,
+	})
+	onCleanup(function() layer:Destroy() end)
+	local spinner = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Parent = layer,
+	})
+	local pulse = new("UIScale", { Parent = spinner })
+	local sticks = {}
+	for i = 1, 4 do
+		local angle = math.rad(i * 90)
+		sticks[i] = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(13, 2), Rotation = i * 90,
+			Position = UDim2.new(0.5, math.round(math.cos(angle) * 18), 0.5, math.round(math.sin(angle) * 18)),
+			BorderSizePixel = 0, Parent = spinner,
+		})
+		new("UIStroke", { Color = Color3.new(0, 0, 0), Transparency = 0.5, Parent = sticks[i] })
+	end
+	local text = new("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(200, 16), BackgroundTransparency = 1,
+		Text = CONFIG.MouseText, Font = Enum.Font.Code, TextSize = 14, TextStrokeTransparency = 0.35, Parent = layer,
+	})
+
+	local spin, nextColor = 0, 0
+	connect(RunService.RenderStepped, function(dt)
+		local on = S.MouseFx and UserInputService.MouseEnabled
+		if layer.Enabled ~= on then layer.Enabled = on end
+		if not on then return end
+		local mouse, now = UserInputService:GetMouseLocation(), os.clock()
+		spin = (spin + dt * 200 * S.MouseFxSpeed) % 360
+		spinner.Rotation = spin
+		spinner.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+		text.Position = UDim2.fromOffset(mouse.X, mouse.Y + 30)
+		pulse.Scale = 1 + math.sin(now * 4) * 0.12
+		if now >= nextColor then -- el color cambia 20 veces por segundo; más no se nota
+			nextColor = now + 0.05
+			local hue = now * 0.15 * S.MouseFxSpeed
+			for i, stick in ipairs(sticks) do
+				stick.BackgroundColor3 = Color3.fromHSV((hue + i * 0.06) % 1, 0.75, 1)
+			end
+			text.TextColor3 = Color3.fromHSV(hue % 1, 0.75, 1)
+		end
+	end)
+end)
 
 ----------------------------------------------------------------------
 -- MOVER EL HUD (Config > Interfaz > Mover HUD)
@@ -4102,8 +4678,8 @@ connect(RunService.Heartbeat, function(dt)
 	end
 
 	if isOpen then
-		-- 20 veces por segundo: girarlo obliga a repintar el menú entero
-		if os.clock() >= (live.nextBorder or 0) then
+		-- 20 veces por segundo: girarlo obliga a repintar el menú entero (quieto en modo rendimiento)
+		if not S.ESPPerf and os.clock() >= (live.nextBorder or 0) then
 			live.nextBorder = os.clock() + 0.05
 			borderGradient.Rotation = (os.clock() * 60) % 360
 		end
@@ -4158,6 +4734,7 @@ local function cleanup()
 	disconnectAll(connections)
 	for _, fn in ipairs(cleaners) do fn() end
 	if hackerVision then hackerVision:Destroy() end
+	tracerLayer.Parent:Destroy()
 	hud:Destroy()
 	gui:Destroy()
 	if _G.GrimCatCleanup == cleanup then _G.GrimCatCleanup = nil end
@@ -4177,4 +4754,5 @@ updateWatermark(0)
 selectTab("Combate")
 setOpen(CONFIG.StartOpen)
 logLine("sesión iniciada  ·  @" .. player.Name)
-notify(CONFIG.Title .. " cargado", "Pulsa " .. keyText(KEYBINDS.Menu) .. " o el botón del gato para abrir el menú.")
+notify(CONFIG.Title .. " cargado", "Pulsa " .. keyText(KEYBINDS.Menu) .. " o el botón del gato para "
+	.. (live.unlocked and "abrir el menú." or "poner tu key."))
