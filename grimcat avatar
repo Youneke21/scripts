@@ -1,5 +1,14 @@
 --[[
-	VISUALS GUI  (Local)
+	VISUALS GUI  (LocalScript)
+	Ponlo en: StarterPlayer > StarterPlayerScripts
+
+	- Cuernos reales de Roblox: Frozen, Fiery y Poisoned Horns
+	- Efectos: holo, portal en los pies, estrella y pierna izquierda
+	- Nombre glitch, emotes animados por codigo y outfits negro y rojo
+	- Alas, Korblox, Headless, catalogo real y ropa por ID
+
+	100 % local: los cambios son solo visuales y solo los ve LocalPlayer.
+	No usa RemoteEvents ni necesita ningun script de servidor.
 ]]
 
 local Players = game:GetService("Players")
@@ -58,12 +67,25 @@ local ALAS_SUBIR = 0.6 -- cuanto se suben, en studs
 local KORBLOX = { 139607718, 31, "KORBLOX (RIGHT LEG)" }
 local HEADLESS = { 134082579, 17, "HEADLESS" }
 
+-- Conjuntos de ropa: { nombre, id de camisa, id de pantalon }
+local OUTFITS = {
+	{ "BLACK & RED LINES", 10261961575, 11985467285 },
+	{ "BLACK FIRE", 82398928407116, 127750927473144 },
+	{ "RED DEMON", 8945223304, 18183772498 },
+	{ "RED ARMOR", 14471978948, 76373099346708 },
+}
+
+local NOMBRE_ALTURA = 5.2 -- studs por encima de la cabeza (sobre la llama)
+local GLITCH_CIAN = Color3.fromRGB(0, 255, 255)
+local GLITCH_ROSA = Color3.fromRGB(255, 0, 170)
+
 -- Cada efecto se guarda como atributo del jugador
 local EFECTOS = {
 	{ "FX_Holo", "HOLO" },
 	{ "FX_Portal", "PORTAL EN LOS PIES" },
 	{ "FX_Estrella", "STAR HEAD" },
 	{ "FX_Pierna", "LEFT LEG EFFECT" },
+	{ "FX_Nombre", "NOMBRE GLITCH" },
 }
 local ATRIBUTO_COLOR = "FX_Color"
 local COLORES = {
@@ -453,7 +475,7 @@ local filaPestanas = crear("Frame", {
 }, cuerpo)
 crear("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 6),
+	Padding = UDim.new(0, 4),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, filaPestanas)
 
@@ -496,14 +518,14 @@ local function crearPagina(nombre, orden, conLista)
 		}, marco)
 	end
 	local boton = crear("TextButton", {
-		Size = UDim2.fromOffset(#nombre * 10 + 22, 24),
+		Size = UDim2.fromOffset(#nombre * 9 + 12, 24),
 		BackgroundColor3 = FONDO_BARRA,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		Font = FUENTE,
 		Text = nombre,
 		TextColor3 = TEXTO,
-		TextSize = 10,
+		TextSize = 9,
 		LayoutOrder = orden,
 	}, filaPestanas)
 	redondear(boton, 12)
@@ -516,8 +538,9 @@ end
 
 local paginaMain = crearPagina("Main", 1, true)
 local paginaVisual = crearPagina("Visual", 2, true)
-local paginaCatalogo = crearPagina("Catalogo", 3, false)
-local paginaPuesto = crearPagina("Puesto", 4, true)
+local paginaEmotes = crearPagina("Emotes", 3, true)
+local paginaCatalogo = crearPagina("Catalogo", 4, false)
+local paginaPuesto = crearPagina("Puesto", 5, true)
 
 local ordenFila = 0
 local function siguiente()
@@ -814,6 +837,82 @@ DIBUJAR.FX_Pierna = function(fx, color, personaje)
 	end
 end
 
+-- Nombre con efecto glitch: dos copias de color detras del texto principal
+DIBUJAR.FX_Nombre = function(fx)
+	local soporte = crearSoporte(fx, "cabeza", CFrame.new(0, NOMBRE_ALTURA, 0), 0)
+	local cartel = crear("BillboardGui", {
+		Size = UDim2.fromScale(9, 1.5),
+		LightInfluence = 0,
+		MaxDistance = 150,
+		ClipsDescendants = false,
+	}, soporte)
+	local letras = {}
+	for _, codigo in utf8.codes(jugador.DisplayName) do
+		table.insert(letras, utf8.char(codigo))
+	end
+	local function capa(color, transparencia, orden)
+		return crearTexto(jugador.DisplayName, {
+			Size = UDim2.fromScale(1, 1),
+			TextColor3 = color,
+			TextTransparency = transparencia,
+			TextScaled = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = orden,
+		}, cartel)
+	end
+	local cian, rosa = capa(GLITCH_CIAN, 0.25, 1), capa(GLITCH_ROSA, 0.25, 1)
+	local principal = capa(Color3.new(1, 1, 1), 0, 2)
+	principal.TextStrokeColor3 = Color3.fromRGB(20, 0, 40)
+	principal.TextStrokeTransparency = 0.4
+	local degradado = crear("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, GLITCH_CIAN),
+			ColorSequenceKeypoint.new(0.35, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.65, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(1, GLITCH_ROSA),
+		}),
+	}, principal)
+	fx.nombre = {
+		letras = letras, cian = cian, rosa = rosa, principal = principal,
+		degradado = degradado, siguiente = 0, golpe = 0,
+	}
+end
+
+local SIMBOLOS_GLITCH = { "#", "%", "$", "&", "/", "0", "1", "X", "?", "+" }
+
+local function animarNombre(n, t)
+	local flotar = math.sin(t * 2.5) * 0.08
+	n.degradado.Offset = Vector2.new(math.sin(t * 1.8) * 0.6, 0)
+	if t < n.siguiente then
+		return
+	end
+	-- 20 cambios por segundo, con sacudidas fuertes de vez en cuando
+	n.siguiente = t + 0.05
+	if n.golpe > 0 then
+		n.golpe = n.golpe - 1
+	elseif math.random() < 0.08 then
+		n.golpe = math.random(3, 6)
+	end
+
+	local fuerte = n.golpe > 0
+	local separacion = fuerte and 0.05 or 0.012
+	local function azar(limite)
+		return (math.random() * 2 - 1) * limite
+	end
+	local texto = n.letras
+	if fuerte then
+		texto = {}
+		for i, letra in ipairs(n.letras) do
+			texto[i] = math.random() < 0.3 and SIMBOLOS_GLITCH[math.random(#SIMBOLOS_GLITCH)] or letra
+		end
+	end
+	texto = table.concat(texto)
+	n.principal.Text, n.cian.Text, n.rosa.Text = texto, texto, texto
+	n.principal.Position = UDim2.fromScale(fuerte and azar(0.03) or 0, flotar + (fuerte and azar(0.08) or 0))
+	n.cian.Position = UDim2.fromScale(-separacion + azar(separacion), flotar + azar(separacion * 2))
+	n.rosa.Position = UDim2.fromScale(separacion + azar(separacion), flotar + azar(separacion * 2))
+end
+
 -- Un cuadro de animacion. Solo mueve cosas: las medidas ya estan calculadas.
 local function animar()
 	local fx = activo
@@ -842,6 +941,9 @@ local function animar()
 				textura.OffsetStudsU = u
 			end
 		end
+	end
+	if fx.nombre then
+		animarNombre(fx.nombre, t)
 	end
 end
 
@@ -1033,12 +1135,176 @@ local function agrandarSiSonAlas(accesorio)
 end
 
 ---------------------------------------------------------------------
+-- EMOTES (animados por codigo: no usan assets y sirven en R6 y R15)
+---------------------------------------------------------------------
+local function giro(x, y, z)
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+-- Cada pose recibe el tiempo y devuelve cuanto gira cada articulacion, vista
+-- desde el cuerpo: X adelante, Z hacia la derecha. Lo que falta queda recto.
+local EMOTES = {
+	{ "FLOSS", function(t)
+		local f = t * 8.5
+		local lado = math.clamp(math.sin(f) * 1.6, -1, 1)
+		-- Los brazos se turnan para cruzar por delante y por detras
+		local frente = math.clamp(math.sin(f / 2) * 1.5, -1, 1)
+		local cruce = 35 * frente * lado
+		local cadera, inclinar = -0.4 * lado, 6 * lado
+		local pierna = giro(0, 0, -inclinar - math.deg(math.asin(cadera / 2)))
+		return {
+			raiz = CFrame.new(cadera, 0, 0) * giro(0, 0, inclinar),
+			brazoD = giro(-25 * frente, -cruce, 50 * lado),
+			brazoI = giro(25 * frente, cruce, 50 * lado),
+			piernaD = pierna, piernaI = pierna,
+			cuello = giro(0, 0, -inclinar),
+		}
+	end },
+	{ "DAB", function(t)
+		local m = math.floor(t / 0.9) % 2 == 0 and 1 or -1
+		local estirado = giro(0, 0, 125 * m)
+		local doblado = giro(0, 40 * m, 105 * m)
+		return {
+			raiz = CFrame.new(0, -0.08 + math.sin(t * 7) * 0.05, 0) * giro(0, 0, -5 * m),
+			brazoD = m == 1 and estirado or doblado,
+			brazoI = m == 1 and doblado or estirado,
+			cuello = giro(-28, -30 * m, 0),
+			piernaD = giro(0, 0, 10 + 5 * m), piernaI = giro(0, 0, -10 + 5 * m),
+		}
+	end },
+	{ "SALUDAR", function(t)
+		return {
+			brazoD = giro(0, 0, 150 + math.sin(t * 10) * 22),
+			cuello = giro(0, 0, math.sin(t * 5) * 6),
+		}
+	end },
+	{ "FIESTA", function(t)
+		local salto = math.abs(math.sin(t * 6))
+		return {
+			raiz = CFrame.new(0, salto * 0.9, 0),
+			brazoD = giro(0, 0, 160 + math.sin(t * 12) * 15),
+			brazoI = giro(0, 0, -160 - math.sin(t * 12) * 15),
+			piernaD = giro(0, 0, salto * 18), piernaI = giro(0, 0, -salto * 18),
+		}
+	end },
+	{ "GIRO", function(t)
+		return {
+			raiz = giro(0, t * 400 % 360, 0),
+			brazoD = giro(0, 0, 85), brazoI = giro(0, 0, -85),
+		}
+	end },
+	{ "ZOMBIE", function(t)
+		local vaiven = math.sin(t * 2.5)
+		return {
+			raiz = giro(-6, 0, vaiven * 7),
+			brazoD = giro(90 + vaiven * 8, 0, 0), brazoI = giro(90 - vaiven * 8, 0, 0),
+			piernaD = giro(6, 0, -vaiven * 7), piernaI = giro(6, 0, -vaiven * 7),
+			cuello = giro(8, 0, vaiven * 14),
+		}
+	end },
+	{ "LEVITAR", function(t)
+		local aire = math.sin(t * 1.8)
+		return {
+			raiz = CFrame.new(0, 2.2 + aire * 0.35, 0) * giro(6, 0, 0),
+			brazoD = giro(-10, 0, 40 + aire * 6), brazoI = giro(-10, 0, -40 - aire * 6),
+			piernaD = giro(-12 + aire * 4, 0, 4), piernaI = giro(-22 - aire * 4, 0, -4),
+			cuello = giro(12, 0, 0),
+		}
+	end },
+}
+
+-- Nombre de cada articulacion en R6 y en R15
+local ARTICULACIONES = {
+	["RootJoint"] = "raiz", ["Root"] = "raiz", ["Neck"] = "cuello", ["Waist"] = "cintura",
+	["Right Shoulder"] = "brazoD", ["RightShoulder"] = "brazoD", ["RightElbow"] = "codoD",
+	["Left Shoulder"] = "brazoI", ["LeftShoulder"] = "brazoI", ["LeftElbow"] = "codoI",
+	["Right Hip"] = "piernaD", ["RightHip"] = "piernaD", ["RightKnee"] = "rodillaD",
+	["Left Hip"] = "piernaI", ["LeftHip"] = "piernaI", ["LeftKnee"] = "rodillaI",
+}
+
+local emoteActivo -- { nombre, conexiones, articulaciones } o nil
+
+local function pararEmote()
+	local emote = emoteActivo
+	if not emote then
+		return
+	end
+	emoteActivo = nil
+	desconectarLista(emote.conexiones)
+	for _, a in ipairs(emote.articulaciones) do
+		a.motor.Transform = CFrame.new()
+	end
+	refrescarFilas()
+end
+
+local function buscarArticulaciones(personaje)
+	local lista = {}
+	for _, objeto in ipairs(personaje:GetDescendants()) do
+		local clave = ARTICULACIONES[objeto.Name]
+		local base
+		if clave and objeto:IsA("Motor6D") then
+			base = objeto.C0.Rotation
+		elseif clave and objeto:IsA("AnimationConstraint") and objeto.Attachment0 then
+			base = objeto.Attachment0.CFrame.Rotation
+		end
+		if base then
+			table.insert(lista, {
+				motor = objeto, clave = clave, base = base, inversa = base:Inverse(),
+				actual = objeto.Transform,
+			})
+		end
+	end
+	return lista
+end
+
+local function hacerEmote(nombre, pose)
+	local repetido = emoteActivo and emoteActivo.nombre == nombre
+	pararEmote()
+	if repetido then
+		return
+	end
+	local personaje = jugador.Character
+	local humanoide = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	if not humanoide or humanoide.Health <= 0 then
+		return
+	end
+
+	local emote = { nombre = nombre, conexiones = {}, articulaciones = buscarArticulaciones(personaje) }
+	if #emote.articulaciones == 0 then
+		avisar("Emote", "Este personaje no se puede animar", true)
+		return
+	end
+	emoteActivo = emote
+	local recto, inicio, anterior = CFrame.new(), os.clock(), os.clock()
+
+	-- PreSimulation va despues de las animaciones normales, asi que las tapa
+	table.insert(emote.conexiones, RunService.PreSimulation:Connect(function()
+		if humanoide.Health <= 0 or humanoide.MoveDirection.Magnitude > 0.1 or humanoide.Jump then
+			pararEmote()
+			return
+		end
+		local ahora = os.clock()
+		local suave = 1 - math.exp(-(ahora - anterior) * 20)
+		anterior = ahora
+		local angulos = pose(ahora - inicio)
+		for _, a in ipairs(emote.articulaciones) do
+			-- Pasa el giro del espacio del cuerpo al de la articulacion
+			local meta = a.inversa * (angulos[a.clave] or recto) * a.base
+			a.actual = a.actual:Lerp(meta, suave)
+			a.motor.Transform = a.actual
+		end
+	end))
+	refrescarFilas()
+end
+
+---------------------------------------------------------------------
 -- PERSONAJE: conexiones que se cortan al morir o reaparecer
 ---------------------------------------------------------------------
 local conexionesPersonaje = {}
 
 local function soltarPersonaje()
 	desconectarLista(conexionesPersonaje)
+	pararEmote()
 	borrarFx()
 end
 
@@ -1377,6 +1643,26 @@ local function alternarArticulo(articulo)
 	end
 end
 
+local function llevaOutfit(outfit)
+	return estaPuesta(outfit[2]) ~= nil and estaPuesta(outfit[3]) ~= nil
+end
+
+local function alternarOutfit(outfit)
+	local quitar = llevaOutfit(outfit)
+	-- Solo cabe una camisa y un pantalon: fuera los que hubiera
+	for i = #puestas, 1, -1 do
+		if puestas[i].tipo == 11 or puestas[i].tipo == 12 then
+			table.remove(puestas, i)
+		end
+	end
+	if not quitar
+		and meterEnLista({ outfit[2], 11, outfit[1] .. " (camisa)" })
+		and meterEnLista({ outfit[3], 12, outfit[1] .. " (pantalon)" }) then
+		avisar("Equipado", outfit[1])
+	end
+	aplicarRopa()
+end
+
 local function aplicarTodo()
 	local tieneCuernos = false
 	for _, cuerno in ipairs(CUERNOS) do
@@ -1706,12 +1992,34 @@ for _, cuerno in ipairs(CUERNOS) do
 	filaArticulo(cuerno)
 end
 
+crearSeccion("OUTFIT", paginaVisual)
+for _, outfit in ipairs(OUTFITS) do
+	crearFila(outfit[1], paginaVisual, function()
+		alternarOutfit(outfit)
+	end, function()
+		return llevaOutfit(outfit)
+	end)
+end
+
 crearSeccion("ACCESSORY", paginaVisual)
 crearFila("APPLY ALL VISUALS", paginaVisual, aplicarTodo)
 filaArticulo(ALAS)
 filaArticulo(KORBLOX)
 filaArticulo(HEADLESS)
 crearFila("QUITAR VISUALES", paginaVisual, quitarVisuales)
+
+---------------------------------------------------------------------
+-- PAGINA: EMOTES
+---------------------------------------------------------------------
+crearSeccion("EMOTES (SE PARAN AL CAMINAR)", paginaEmotes, true)
+for _, emote in ipairs(EMOTES) do
+	crearFila(emote[1], paginaEmotes, function()
+		hacerEmote(emote[1], emote[2])
+	end, function()
+		return emoteActivo ~= nil and emoteActivo.nombre == emote[1]
+	end)
+end
+crearFila("PARAR EMOTE", paginaEmotes, pararEmote)
 
 ---------------------------------------------------------------------
 -- PAGINA: MAIN
