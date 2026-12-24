@@ -6,6 +6,7 @@
 	- Efectos: holo, portal en los pies, estrella y pierna izquierda
 	- Nombre ilegible en la leaderboard y las GUIs, emotes animados por codigo y outfits negro y rojo
 	- Avatar R6 solo visual, con su forma de andar y sus emotes
+	- Graficos: shaders, texturas oscuras y menos lag (sin crear ninguna parte)
 	- Alas, Korblox, Headless, catalogo real y ropa por ID
 
 	100 % local: los cambios son solo visuales y solo los ve LocalPlayer.
@@ -561,7 +562,7 @@ local function crearPagina(nombre, orden, tipo)
 	end
 
 	local boton = crear("TextButton", {
-		Size = UDim2.new(0, #nombre * 8 + 12, 1, 0),
+		Size = UDim2.new(0, #nombre * 7 + 8, 1, 0),
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Font = FUENTE,
@@ -588,8 +589,9 @@ end
 local paginaMain = crearPagina("Main", 1, "columnas")
 local paginaVisual = crearPagina("Visual", 2, "columnas")
 local paginaEmotes = crearPagina("Emotes", 3, "columnas")
-local paginaCatalogo = crearPagina("Catalogo", 4)
-local paginaPuesto = crearPagina("Puesto", 5, "lista")
+local paginaGraficos = crearPagina("Graficos", 4, "columnas")
+local paginaCatalogo = crearPagina("Catalogo", 5)
+local paginaPuesto = crearPagina("Puesto", 6, "lista")
 
 local ordenFila = 0
 local function siguiente()
@@ -2245,233 +2247,235 @@ end
 ---------------------------------------------------------------------
 -- PAGINA: CATALOGO
 ---------------------------------------------------------------------
-local cajaBuscar = crear("TextBox", {
-	Position = UDim2.fromOffset(1, 1),
-	Size = UDim2.new(1, -100, 0, 28),
-	BackgroundColor3 = FONDO_FILA,
-	BorderSizePixel = 0,
-	ClearTextOnFocus = false,
-	Font = FUENTE_NORMAL,
-	PlaceholderText = "buscar en el catalogo...",
-	PlaceholderColor3 = TENUE,
-	Text = "",
-	TextColor3 = TEXTO,
-	TextSize = 13,
-}, paginaCatalogo)
-borde(cajaBuscar)
-
-local botonBuscar = crearBoton("BUSCAR", {
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -7, 0, 1),
-	Size = UDim2.fromOffset(84, 28),
-}, paginaCatalogo)
-
-local filaCategorias = crear("ScrollingFrame", {
-	Position = UDim2.fromOffset(0, 36),
-	Size = UDim2.new(1, -6, 0, 32),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	ScrollBarThickness = 3,
-	ScrollBarImageColor3 = ACENTO,
-	ScrollingDirection = Enum.ScrollingDirection.X,
-	AutomaticCanvasSize = Enum.AutomaticSize.X,
-	CanvasSize = UDim2.new(),
-}, paginaCatalogo)
-crear("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 6),
-	SortOrder = Enum.SortOrder.LayoutOrder,
-}, filaCategorias)
-crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, filaCategorias)
-
-local rejilla = crear("ScrollingFrame", {
-	Position = UDim2.fromOffset(0, 72),
-	Size = UDim2.new(1, 0, 1, -106),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	ScrollBarThickness = 3,
-	ScrollBarImageColor3 = ACENTO,
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	CanvasSize = UDim2.new(),
-}, paginaCatalogo)
-crear("UIGridLayout", {
-	CellSize = UDim2.fromOffset(124, 150),
-	CellPadding = UDim2.fromOffset(8, 8),
-	SortOrder = Enum.SortOrder.LayoutOrder,
-}, rejilla)
-crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, rejilla)
-
-local botonMas = crearBoton("CARGAR MAS", {
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 1, 1, 0),
-	Size = UDim2.new(1, -8, 0, 26),
-	Visible = false,
-}, paginaCatalogo)
-
-local categoriaActual = CATEGORIAS[1]
-local paginasCatalogo
-local busqueda = 0 -- numero de busqueda; descarta respuestas atrasadas
-local cargandoMas = false
-local tarjetas = {}
-local yaBusco = false
-
-local function marcarTarjetas()
-	for id, tarjeta in pairs(tarjetas) do
-		local puesta = estaPuesta(id) ~= nil
-		tarjeta.estado.Text = puesta and "PUESTO" or tarjeta.precio
-		tarjeta.estado.TextColor3 = puesta and ACENTO or TENUE
-	end
-end
-table.insert(alCambiarRopa, marcarTarjetas)
-
-local function textoPrecio(item)
-	local precio = item.LowestPrice or item.Price
-	if precio == 0 then
-		return "GRATIS"
-	elseif precio then
-		return "R$ " .. tostring(precio)
-	end
-	return "NO EN VENTA"
-end
-
-local function crearTarjeta(item, orden)
-	local id = item.Id
-	if tarjetas[id] or item.ItemType == "Bundle" then
-		return
-	end
-	local boton = crearBoton("", { LayoutOrder = orden }, rejilla)
-	crear("ImageLabel", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 5),
-		Size = UDim2.fromOffset(96, 96),
-		BackgroundTransparency = 1,
-		Image = string.format("rbxthumb://type=Asset&id=%.0f&w=150&h=150", id),
-	}, boton)
-	encajar(crearTexto(tostring(item.Name), {
-		Position = UDim2.fromOffset(5, 103),
-		Size = UDim2.new(1, -10, 0, 28),
+do
+	local cajaBuscar = crear("TextBox", {
+		Position = UDim2.fromOffset(1, 1),
+		Size = UDim2.new(1, -100, 0, 28),
+		BackgroundColor3 = FONDO_FILA,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
 		Font = FUENTE_NORMAL,
-		TextSize = 11,
-	}, boton))
-	local estado = crearTexto("", {
-		Position = UDim2.new(0, 5, 1, -20),
-		Size = UDim2.new(1, -10, 0, 16),
-		TextSize = 12,
-	}, boton)
-	tarjetas[id] = { estado = estado, precio = textoPrecio(item) }
+		PlaceholderText = "buscar en el catalogo...",
+		PlaceholderColor3 = TENUE,
+		Text = "",
+		TextColor3 = TEXTO,
+		TextSize = 13,
+	}, paginaCatalogo)
+	borde(cajaBuscar)
 
-	boton.Activated:Connect(function()
-		if estaPuesta(id) then
-			quitarPrenda(id)
-		else
-			ponerPrenda(id)
-		end
-	end)
-end
+	local botonBuscar = crearBoton("BUSCAR", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -7, 0, 1),
+		Size = UDim2.fromOffset(84, 28),
+	}, paginaCatalogo)
 
-local function mostrarPaginaActual()
-	local lista = paginasCatalogo:GetCurrentPage()
-	local inicio = #rejilla:GetChildren()
-	for i, item in ipairs(lista) do
-		crearTarjeta(item, inicio + i)
-	end
-	marcarTarjetas()
-	botonMas.Visible = not paginasCatalogo.IsFinished
-	return #lista
-end
-
-local function buscar()
-	yaBusco = true
-	busqueda = busqueda + 1
-	local miBusqueda = busqueda
-	local texto = cajaBuscar.Text
-
-	for _, hijo in ipairs(rejilla:GetChildren()) do
-		if hijo:IsA("TextButton") then
-			hijo:Destroy()
-		end
-	end
-	tarjetas = {}
-	paginasCatalogo = nil
-	botonMas.Visible = false
-	rejilla.CanvasPosition = Vector2.new()
-
-	-- Espera un poco para no saturar a Roblox si cambias rapido de categoria
-	task.wait(0.35)
-	if miBusqueda ~= busqueda then
-		return
-	end
-
-	local ok, resultado = pcall(function()
-		local parametros = CatalogSearchParams.new()
-		parametros.SearchKeyword = texto
-		parametros.AssetTypes = categoriaActual[2]
-		return AvatarEditorService:SearchCatalogAsync(parametros)
-	end)
-	if miBusqueda ~= busqueda then
-		return
-	end
-	if not ok then
-		avisar("Error de busqueda", tostring(resultado), true)
-		return
-	end
-	paginasCatalogo = resultado
-	if mostrarPaginaActual() == 0 then
-		avisar("Catalogo", "Sin resultados")
-	end
-end
-
-botonBuscar.Activated:Connect(buscar)
-cajaBuscar.FocusLost:Connect(function(enter)
-	if enter then
-		buscar()
-	end
-end)
-
-botonMas.Activated:Connect(function()
-	if cargandoMas or not paginasCatalogo or paginasCatalogo.IsFinished then
-		return
-	end
-	cargandoMas = true
-	local miBusqueda, actuales = busqueda, paginasCatalogo
-	local ok, fallo = pcall(function()
-		actuales:AdvanceToNextPageAsync()
-	end)
-	cargandoMas = false
-	if miBusqueda ~= busqueda then
-		return
-	end
-	if ok then
-		mostrarPaginaActual()
-	else
-		avisar("Error", tostring(fallo), true)
-	end
-end)
-
-local botonesCategoria = {}
-local function marcarCategoria()
-	for categoria, linea in pairs(botonesCategoria) do
-		linea.Color = categoria == categoriaActual and ACENTO or LINEA
-	end
-end
-for i, categoria in ipairs(CATEGORIAS) do
-	local boton, linea = crearBoton(categoria[1], {
-		Size = UDim2.fromOffset(#categoria[1] * 9 + 16, 24),
-		TextSize = 12,
-		LayoutOrder = i,
+	local filaCategorias = crear("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 36),
+		Size = UDim2.new(1, -6, 0, 32),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = ACENTO,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(),
+	}, paginaCatalogo)
+	crear("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, filaCategorias)
-	botonesCategoria[categoria] = linea
-	boton.Activated:Connect(function()
-		categoriaActual = categoria
-		marcarCategoria()
-		buscar()
-	end)
-end
-marcarCategoria()
+	crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, filaCategorias)
 
-alAbrirPagina["Catalogo"] = function()
-	if not yaBusco then
-		task.spawn(buscar)
+	local rejilla = crear("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 72),
+		Size = UDim2.new(1, 0, 1, -106),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = ACENTO,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+	}, paginaCatalogo)
+	crear("UIGridLayout", {
+		CellSize = UDim2.fromOffset(124, 150),
+		CellPadding = UDim2.fromOffset(8, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, rejilla)
+	crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, rejilla)
+
+	local botonMas = crearBoton("CARGAR MAS", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 1, 1, 0),
+		Size = UDim2.new(1, -8, 0, 26),
+		Visible = false,
+	}, paginaCatalogo)
+
+	local categoriaActual = CATEGORIAS[1]
+	local paginasCatalogo
+	local busqueda = 0 -- numero de busqueda; descarta respuestas atrasadas
+	local cargandoMas = false
+	local tarjetas = {}
+	local yaBusco = false
+
+	local function marcarTarjetas()
+		for id, tarjeta in pairs(tarjetas) do
+			local puesta = estaPuesta(id) ~= nil
+			tarjeta.estado.Text = puesta and "PUESTO" or tarjeta.precio
+			tarjeta.estado.TextColor3 = puesta and ACENTO or TENUE
+		end
+	end
+	table.insert(alCambiarRopa, marcarTarjetas)
+
+	local function textoPrecio(item)
+		local precio = item.LowestPrice or item.Price
+		if precio == 0 then
+			return "GRATIS"
+		elseif precio then
+			return "R$ " .. tostring(precio)
+		end
+		return "NO EN VENTA"
+	end
+
+	local function crearTarjeta(item, orden)
+		local id = item.Id
+		if tarjetas[id] or item.ItemType == "Bundle" then
+			return
+		end
+		local boton = crearBoton("", { LayoutOrder = orden }, rejilla)
+		crear("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 5),
+			Size = UDim2.fromOffset(96, 96),
+			BackgroundTransparency = 1,
+			Image = string.format("rbxthumb://type=Asset&id=%.0f&w=150&h=150", id),
+		}, boton)
+		encajar(crearTexto(tostring(item.Name), {
+			Position = UDim2.fromOffset(5, 103),
+			Size = UDim2.new(1, -10, 0, 28),
+			Font = FUENTE_NORMAL,
+			TextSize = 11,
+		}, boton))
+		local estado = crearTexto("", {
+			Position = UDim2.new(0, 5, 1, -20),
+			Size = UDim2.new(1, -10, 0, 16),
+			TextSize = 12,
+		}, boton)
+		tarjetas[id] = { estado = estado, precio = textoPrecio(item) }
+
+		boton.Activated:Connect(function()
+			if estaPuesta(id) then
+				quitarPrenda(id)
+			else
+				ponerPrenda(id)
+			end
+		end)
+	end
+
+	local function mostrarPaginaActual()
+		local lista = paginasCatalogo:GetCurrentPage()
+		local inicio = #rejilla:GetChildren()
+		for i, item in ipairs(lista) do
+			crearTarjeta(item, inicio + i)
+		end
+		marcarTarjetas()
+		botonMas.Visible = not paginasCatalogo.IsFinished
+		return #lista
+	end
+
+	local function buscar()
+		yaBusco = true
+		busqueda = busqueda + 1
+		local miBusqueda = busqueda
+		local texto = cajaBuscar.Text
+
+		for _, hijo in ipairs(rejilla:GetChildren()) do
+			if hijo:IsA("TextButton") then
+				hijo:Destroy()
+			end
+		end
+		tarjetas = {}
+		paginasCatalogo = nil
+		botonMas.Visible = false
+		rejilla.CanvasPosition = Vector2.new()
+
+		-- Espera un poco para no saturar a Roblox si cambias rapido de categoria
+		task.wait(0.35)
+		if miBusqueda ~= busqueda then
+			return
+		end
+
+		local ok, resultado = pcall(function()
+			local parametros = CatalogSearchParams.new()
+			parametros.SearchKeyword = texto
+			parametros.AssetTypes = categoriaActual[2]
+			return AvatarEditorService:SearchCatalogAsync(parametros)
+		end)
+		if miBusqueda ~= busqueda then
+			return
+		end
+		if not ok then
+			avisar("Error de busqueda", tostring(resultado), true)
+			return
+		end
+		paginasCatalogo = resultado
+		if mostrarPaginaActual() == 0 then
+			avisar("Catalogo", "Sin resultados")
+		end
+	end
+
+	botonBuscar.Activated:Connect(buscar)
+	cajaBuscar.FocusLost:Connect(function(enter)
+		if enter then
+			buscar()
+		end
+	end)
+
+	botonMas.Activated:Connect(function()
+		if cargandoMas or not paginasCatalogo or paginasCatalogo.IsFinished then
+			return
+		end
+		cargandoMas = true
+		local miBusqueda, actuales = busqueda, paginasCatalogo
+		local ok, fallo = pcall(function()
+			actuales:AdvanceToNextPageAsync()
+		end)
+		cargandoMas = false
+		if miBusqueda ~= busqueda then
+			return
+		end
+		if ok then
+			mostrarPaginaActual()
+		else
+			avisar("Error", tostring(fallo), true)
+		end
+	end)
+
+	local botonesCategoria = {}
+	local function marcarCategoria()
+		for categoria, linea in pairs(botonesCategoria) do
+			linea.Color = categoria == categoriaActual and ACENTO or LINEA
+		end
+	end
+	for i, categoria in ipairs(CATEGORIAS) do
+		local boton, linea = crearBoton(categoria[1], {
+			Size = UDim2.fromOffset(#categoria[1] * 9 + 16, 24),
+			TextSize = 12,
+			LayoutOrder = i,
+		}, filaCategorias)
+		botonesCategoria[categoria] = linea
+		boton.Activated:Connect(function()
+			categoriaActual = categoria
+			marcarCategoria()
+			buscar()
+		end)
+	end
+	marcarCategoria()
+
+	alAbrirPagina["Catalogo"] = function()
+		if not yaBusco then
+			task.spawn(buscar)
+		end
 	end
 end
 
@@ -2569,6 +2573,296 @@ for _, emote in ipairs(EMOTES) do
 	end)
 end
 crearFila("PARAR EMOTE", paginaEmotes, pararEmote)
+
+---------------------------------------------------------------------
+-- GRAFICOS (solo cambia como se ve lo que ya existe; no crea partes)
+---------------------------------------------------------------------
+local graficos = {} -- lo que usan los botones y limpiarTodo
+do
+	local OSCURIDAD = 0.65 -- 0 = igual que siempre, 1 = todo negro
+	local SHADERS = {
+		{ "REALISTA", {
+			ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.15, Saturation = 0.12, TintColor = Color3.fromRGB(255, 250, 242) },
+			BloomEffect = { Intensity = 0.5, Size = 24, Threshold = 1.6 },
+			SunRaysEffect = { Intensity = 0.08, Spread = 0.6 },
+			DepthOfFieldEffect = { FarIntensity = 0.12, FocusDistance = 60, InFocusRadius = 60, NearIntensity = 0 },
+		} },
+		{ "ATARDECER", {
+			ColorCorrectionEffect = { Brightness = 0, Contrast = 0.12, Saturation = 0.2, TintColor = Color3.fromRGB(255, 214, 178) },
+			BloomEffect = { Intensity = 0.7, Size = 30, Threshold = 1.4 },
+			SunRaysEffect = { Intensity = 0.18, Spread = 0.8 },
+		} },
+		{ "NOCHE", {
+			ColorCorrectionEffect = { Brightness = -0.08, Contrast = 0.2, Saturation = -0.1, TintColor = Color3.fromRGB(150, 170, 230) },
+			BloomEffect = { Intensity = 0.8, Size = 28, Threshold = 1.2 },
+		} },
+		{ "ROJO OSCURO", {
+			ColorCorrectionEffect = { Brightness = -0.05, Contrast = 0.3, Saturation = -0.15, TintColor = Color3.fromRGB(255, 165, 165) },
+			BloomEffect = { Intensity = 0.8, Size = 28, Threshold = 1.3 },
+		} },
+	}
+
+	local Lighting = game:GetService("Lighting")
+	local NEGRO = Color3.new(0, 0, 0)
+	local MATERIALES_TERRENO = {
+		"Asphalt", "Basalt", "Brick", "Cobblestone", "Concrete", "CrackedLava", "Glacier", "Grass",
+		"Ground", "Ice", "LeafyGrass", "Limestone", "Mud", "Pavement", "Rock", "Salt", "Sand",
+		"Sandstone", "Slate", "Snow", "WoodPlanks",
+	}
+	local terreno = workspace:FindFirstChildOfClass("Terrain")
+
+	-- Cada modo recuerda como estaba lo que cambia: guardado[objeto][propiedad]
+	local luz = { guardado = {} }
+	local oscuro = { guardado = {}, turno = 0 }
+	local lag = { guardado = {}, turno = 0 }
+
+	local function poner(modo, objeto, propiedad, valor)
+		local antes = objeto[propiedad]
+		if antes == valor then
+			return
+		end
+		objeto[propiedad] = valor
+		local datos = modo.guardado[objeto]
+		if not datos then
+			datos = {}
+			modo.guardado[objeto] = datos
+		end
+		-- Se vuelve a leer porque Roblox puede redondear el valor
+		datos[propiedad] = { antes = antes, puesto = objeto[propiedad] }
+	end
+
+	local function devolver(modo, objeto)
+		local datos = modo.guardado[objeto]
+		if not datos then
+			return
+		end
+		modo.guardado[objeto] = nil
+		for propiedad, valor in pairs(datos) do
+			-- Si el juego lo cambio mientras tanto, manda el juego
+			if objeto[propiedad] == valor.puesto then
+				objeto[propiedad] = valor.antes
+			end
+		end
+	end
+
+	local function devolverTodo(modo)
+		local objetos = {}
+		for objeto in pairs(modo.guardado) do
+			table.insert(objetos, objeto)
+		end
+		for _, objeto in ipairs(objetos) do
+			devolver(modo, objeto)
+		end
+	end
+
+	-- Los personajes y los efectos de este panel no se tocan
+	local function esDelMapa(objeto)
+		while objeto and objeto ~= workspace do
+			if objeto == carpetaFx or objeto:IsA("Tool") then
+				return false
+			end
+			if objeto:IsA("Model") and objeto:FindFirstChildOfClass("Humanoid") then
+				return false
+			end
+			objeto = objeto.Parent
+		end
+		return objeto == workspace
+	end
+
+	function oscuro.aplicar(objeto)
+		if objeto:IsA("BasePart") then
+			if objeto.Material ~= Enum.Material.Neon then -- los neones siguen brillando
+				poner(oscuro, objeto, "Color", objeto.Color:Lerp(NEGRO, OSCURIDAD))
+			end
+		elseif objeto:IsA("Decal") then -- incluye Texture
+			poner(oscuro, objeto, "Color3", objeto.Color3:Lerp(NEGRO, OSCURIDAD))
+		elseif objeto:IsA("SurfaceAppearance") then
+			poner(oscuro, objeto, "Color", objeto.Color:Lerp(NEGRO, OSCURIDAD))
+		end
+	end
+
+	function lag.aplicar(objeto)
+		if objeto:IsA("BasePart") then
+			poner(lag, objeto, "CastShadow", false)
+			poner(lag, objeto, "Reflectance", 0)
+		elseif objeto:IsA("Texture") then
+			poner(lag, objeto, "Transparency", 1)
+		elseif objeto:IsA("ParticleEmitter") or objeto:IsA("Trail") or objeto:IsA("Smoke")
+			or objeto:IsA("Fire") or objeto:IsA("Sparkles") then
+			poner(lag, objeto, "Enabled", false)
+		elseif objeto:IsA("Light") then
+			poner(lag, objeto, "Shadows", false)
+		end
+	end
+
+	local function aplicarA(modo, objeto)
+		if objeto ~= terreno and not modo.guardado[objeto] and esDelMapa(objeto) then
+			modo.aplicar(objeto)
+		end
+	end
+
+	-- Mapas grandes: por tandas, para no congelar el juego
+	local function recorrer(modo, objetos)
+		local turno = modo.turno
+		task.spawn(function()
+			for i, objeto in ipairs(objetos) do
+				if modo.turno ~= turno then
+					return
+				end
+				aplicarA(modo, objeto)
+				if i % 400 == 0 then
+					task.wait()
+				end
+			end
+		end)
+	end
+
+	-- Lo que aparece despues (mapas nuevos, streaming) tambien se cambia
+	local conexionesMapa, nuevos = {}, nil
+	local function vigilarMapa()
+		if not oscuro.activo and not lag.activo then
+			desconectarLista(conexionesMapa)
+			nuevos = nil
+			return
+		end
+		if #conexionesMapa > 0 then
+			return
+		end
+		table.insert(conexionesMapa, workspace.DescendantAdded:Connect(function(objeto)
+			if nuevos then
+				table.insert(nuevos, objeto)
+				return
+			end
+			nuevos = { objeto }
+			task.delay(0.25, function()
+				local lista = nuevos or {}
+				nuevos = nil
+				for _, modo in ipairs({ oscuro, lag }) do
+					if modo.activo then
+						recorrer(modo, lista)
+					end
+				end
+			end)
+		end))
+		table.insert(conexionesMapa, workspace.DescendantRemoving:Connect(function(objeto)
+			devolver(oscuro, objeto)
+			devolver(lag, objeto)
+		end))
+	end
+
+	local coloresTerreno = {}
+	local function oscurecerTerreno()
+		if not terreno then
+			return
+		end
+		poner(oscuro, terreno, "WaterColor", terreno.WaterColor:Lerp(NEGRO, OSCURIDAD))
+		for _, nombre in ipairs(MATERIALES_TERRENO) do
+			local material = Enum.Material[nombre]
+			local color = terreno:GetMaterialColor(material)
+			coloresTerreno[material] = color
+			terreno:SetMaterialColor(material, color:Lerp(NEGRO, OSCURIDAD))
+		end
+	end
+
+	function graficos.ponerOscuro(valor)
+		if (oscuro.activo or false) == valor then
+			return
+		end
+		oscuro.activo = valor
+		oscuro.turno = oscuro.turno + 1
+		vigilarMapa()
+		if valor then
+			oscurecerTerreno()
+			recorrer(oscuro, workspace:GetDescendants())
+		else
+			devolverTodo(oscuro)
+			for material, color in pairs(coloresTerreno) do
+				terreno:SetMaterialColor(material, color)
+			end
+			coloresTerreno = {}
+		end
+		refrescarFilas()
+	end
+
+	local efectosShader = {}
+	function graficos.ponerLag(valor)
+		if (lag.activo or false) == valor then
+			return
+		end
+		lag.activo = valor
+		lag.turno = lag.turno + 1
+		vigilarMapa()
+		if valor then
+			poner(lag, Lighting, "GlobalShadows", false)
+			for _, efecto in ipairs(Lighting:GetChildren()) do
+				if not efectosShader[efecto] and (efecto:IsA("BlurEffect") or efecto:IsA("BloomEffect")
+					or efecto:IsA("SunRaysEffect") or efecto:IsA("DepthOfFieldEffect")) then
+					poner(lag, efecto, "Enabled", false)
+				end
+			end
+			if terreno then
+				poner(lag, terreno, "WaterWaveSize", 0)
+				poner(lag, terreno, "WaterReflectance", 0)
+			end
+			recorrer(lag, workspace:GetDescendants())
+		else
+			devolverTodo(lag)
+		end
+		refrescarFilas()
+	end
+
+	-- nombre = nil quita el shader; solo hay uno a la vez
+	function graficos.ponerShader(nombre)
+		graficos.shader = nil
+		for efecto in pairs(efectosShader) do
+			efecto:Destroy()
+		end
+		efectosShader = {}
+		devolverTodo(luz)
+		for _, shader in ipairs(SHADERS) do
+			if shader[1] == nombre then
+				graficos.shader = nombre
+				poner(luz, Lighting, "EnvironmentSpecularScale", 1)
+				poner(luz, Lighting, "EnvironmentDiffuseScale", 1)
+				poner(luz, Lighting, "ShadowSoftness", 0.15)
+				for clase, propiedades in pairs(shader[2]) do
+					local efecto = crear(clase, propiedades, Lighting)
+					efecto.Name = "VisualsShader"
+					efectosShader[efecto] = true
+				end
+			end
+		end
+		refrescarFilas()
+	end
+
+	function graficos.quitar()
+		graficos.ponerShader(nil)
+		graficos.ponerOscuro(false)
+		graficos.ponerLag(false)
+	end
+
+	crearSeccion("SHADERS", paginaGraficos)
+	for _, shader in ipairs(SHADERS) do
+		crearFila(shader[1], paginaGraficos, function()
+			graficos.ponerShader(graficos.shader ~= shader[1] and shader[1] or nil)
+		end, function()
+			return graficos.shader == shader[1]
+		end)
+	end
+
+	crearSeccion("MAPA", paginaGraficos)
+	crearFila("TEXTURAS OSCURAS", paginaGraficos, function()
+		graficos.ponerOscuro(not oscuro.activo)
+	end, function()
+		return oscuro.activo == true
+	end)
+	crearFila("REDUCIR LAG", paginaGraficos, function()
+		graficos.ponerLag(not lag.activo)
+	end, function()
+		return lag.activo == true
+	end)
+	crearFila("QUITAR GRAFICOS", paginaGraficos, graficos.quitar)
+end
 
 ---------------------------------------------------------------------
 -- PAGINA: MAIN
@@ -2726,6 +3020,7 @@ end
 local function limpiarTodo()
 	soltarPersonaje()
 	ocultarNombre(false)
+	graficos.quitar()
 	desconectarLista(conexiones)
 	carpetaFx:Destroy()
 	gui:Destroy()
