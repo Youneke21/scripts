@@ -165,7 +165,7 @@ local CONFIG = {
 		Accent = 1, UIScale = 1, Notifications = true, ArrayList = false,
 		-- Posición de cada pieza del HUD (false = la original)
 		HudWatermark = false, HudRadar = false, HudKills = false, HudTarget = false,
-		Watermark = true, WatermarkBG = true, WatermarkInfo = true,
+		Watermark = false, WatermarkBG = true, WatermarkInfo = true, -- Watermark: logo con FPS, ping y hora
 	},
 
 	-- Configs rápidas (Config > Configs rápidas). Cambia o agrega las que quieras.
@@ -498,7 +498,7 @@ new("UIListLayout", {
 -- Marca de agua
 local watermark = new("Frame", {
 	Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X,
-	BackgroundColor3 = THEME.Bg, BackgroundTransparency = 0.08, LayoutOrder = 1, Parent = topRight,
+	BackgroundColor3 = THEME.Bg, BackgroundTransparency = 0.08, LayoutOrder = 1, Visible = false, Parent = topRight,
 })
 corner(watermark, 5)
 local wmStroke = stroke(watermark)
@@ -4463,11 +4463,10 @@ task.spawn(function()
 		pulse.Scale = 1 + math.sin(now * 4) * 0.12
 		if now >= nextColor then -- el color cambia 20 veces por segundo; más no se nota
 			nextColor = now + 0.05
-			local hue = now * 0.15 * S.MouseFxSpeed
-			for i, stick in ipairs(sticks) do
-				stick.BackgroundColor3 = Color3.fromHSV((hue + i * 0.06) % 1, 0.75, 1)
-			end
-			text.TextColor3 = Color3.fromHSV(hue % 1, 0.75, 1)
+			-- Un solo color a la vez para todo: rojo, morado, azul, verde... y vuelve a empezar
+			local color = Color3.fromHSV(1 - (now * 0.12) % 1, 0.8, 1)
+			for _, stick in ipairs(sticks) do stick.BackgroundColor3 = color end
+			text.TextColor3 = color
 		end
 	end)
 end)
