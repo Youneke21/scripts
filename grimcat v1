@@ -5,7 +5,7 @@
 	Pégalo en: StarterPlayer > StarterPlayerScripts. Es el único script que necesitas.
 
 	Controles
-	  X (en celular, el gato)  abrir / cerrar (cada jugador la cambia en Config > Interfaz)
+	  X (en celular, el gato)  abrir / cerrar (cada jugador la cambia en Config > Interface)
 	  clic en un interruptor  encender / apagar un módulo
 
 	Las configs guardadas en los slots duran mientras el jugador está en el servidor.
@@ -44,12 +44,12 @@ local CONFIG = {
 
 	-- Colores (nombre, color 1, color 2 del degradado). El primero es el inicial.
 	AccentPresets = {
-		{ "Cristal", Color3.fromRGB(235, 235, 240), Color3.fromRGB(135, 136, 146) },
-		{ "Neón", Color3.fromRGB(0, 255, 160), Color3.fromRGB(0, 170, 255) },
-		{ "Sangre", Color3.fromRGB(255, 45, 85), Color3.fromRGB(255, 140, 40) },
-		{ "Púrpura", Color3.fromRGB(160, 90, 255), Color3.fromRGB(255, 70, 200) },
-		{ "Hielo", Color3.fromRGB(90, 210, 255), Color3.fromRGB(140, 110, 255) },
-		{ "Oro", Color3.fromRGB(255, 215, 70), Color3.fromRGB(255, 120, 40) },
+		{ "Crystal", Color3.fromRGB(235, 235, 240), Color3.fromRGB(135, 136, 146) },
+		{ "Neon", Color3.fromRGB(0, 255, 160), Color3.fromRGB(0, 170, 255) },
+		{ "Blood", Color3.fromRGB(255, 45, 85), Color3.fromRGB(255, 140, 40) },
+		{ "Purple", Color3.fromRGB(160, 90, 255), Color3.fromRGB(255, 70, 200) },
+		{ "Ice", Color3.fromRGB(90, 210, 255), Color3.fromRGB(140, 110, 255) },
+		{ "Gold", Color3.fromRGB(255, 215, 70), Color3.fromRGB(255, 120, 40) },
 	},
 
 	-- Teclas por defecto. Los módulos no tienen tecla: se encienden desde el menú.
@@ -68,18 +68,18 @@ local CONFIG = {
 			{ Key = "GC-YX97-N5HT-KW7A", Start = "2026-12-24", Days = 7 },
 			{ Key = "GC-894P-BX67-2YFX", Start = "2026-12-24", Days = 30 },
 		},
-		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12260672281, 87654321 }
+		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12345678, 87654321 }
 		Friends = {},
 		OwnerFree = false, -- true = el dueño del juego entra sin key; false = también le sale el panel
 		TimeZone = -6, -- a qué hora local empieza el día: -6 = centro de México, 1 = España en invierno
 		MaxTries = 5,  -- intentos antes de tener que esperar
 		WaitTime = 30, -- segundos de espera
-		Note = "Hay keys escondidas en el mapa. Cada una sirve hasta que se vence.",
-		Hints = { -- salen en "Conseguir key", una por clic. Cámbialas por las de tu mapa
-			"Hay varias escondidas en el mapa y cada una dura distinto.",
-			"No están a simple vista, busca con calma.",
+		Note = "There are keys hidden around the map. Each one works until it expires.",
+		Hints = { -- salen en "Get a key", una por clic. Cámbialas por las de tu mapa
+			"There are several hidden around the map, and each one lasts a different time.",
+			"They aren't in plain sight, so take your time.",
 		},
-		Parts = {},        -- nombres de los objetos donde están las keys: activa el botón "Rastrear"
+		Parts = {},        -- nombres de los objetos donde están las keys: activa el botón "Track"
 		ScanCooldown = 10, -- segundos entre rastreos
 	},
 
@@ -105,27 +105,27 @@ local CONFIG = {
 	Modules = {
 		AimAssist = { Name = "Aimbot", Available = true },
 		TriggerBot = { Name = "Triggerbot", Available = true },
-		ESPHighlight = { Name = "Siluetas", Available = true },
-		ESPNames = { Name = "Nombres", Available = true },
-		ESPHealth = { Name = "Barras de vida", Available = true },
+		ESPHighlight = { Name = "Outlines", Available = true },
+		ESPNames = { Name = "Names", Available = true },
+		ESPHealth = { Name = "Health bars", Available = true },
 		ESPTracers = { Name = "Tracers", Available = true },
 		Speed = { Name = "Speed", Available = true },
-		JumpBoost = { Name = "Super salto", Available = true },
-		InfJump = { Name = "Salto infinito", Available = true },
+		JumpBoost = { Name = "Super jump", Available = true },
+		InfJump = { Name = "Infinite jump", Available = true },
 		Noclip = { Name = "Noclip", Available = true },
 		Fullbright = { Name = "Fullbright", Available = true },
-		HackerVision = { Name = "Visión hacker", Available = true },
-		ESPBoxes = { Name = "Cajas", Available = true },
-		ESPArrows = { Name = "Flechas", Available = true },
+		HackerVision = { Name = "Hacker vision", Available = true },
+		ESPBoxes = { Name = "Boxes", Available = true },
+		ESPArrows = { Name = "Arrows", Available = true },
 		Radar = { Name = "Radar", Available = true },
-		XRay = { Name = "Rayos X", Available = true },
-		LowGravity = { Name = "Gravedad", Available = true },
-		Crosshair = { Name = "Mira", Available = true },
+		XRay = { Name = "X-Ray", Available = true },
+		LowGravity = { Name = "Gravity", Available = true },
+		Crosshair = { Name = "Crosshair", Available = true },
 		Hitmarker = { Name = "Hitmarker", Available = true },
-		DamageNumbers = { Name = "Números de daño", Available = true },
+		DamageNumbers = { Name = "Damage numbers", Available = true },
 		HitboxExpand = { Name = "Hitbox", Available = true },
-		TargetHUD = { Name = "Info objetivo", Available = true },
-		KillCounter = { Name = "Contador", Available = true },
+		TargetHUD = { Name = "Target info", Available = true },
+		KillCounter = { Name = "Counter", Available = true },
 		Spinbot = { Name = "Spinbot", Available = true },
 	},
 
@@ -135,9 +135,9 @@ local CONFIG = {
 		AimStrength = 0.5,          -- 0 = leve, 1 = casi instantáneo
 		AimFOV = 10,                -- grados alrededor de la mira
 		AimFriction = 0.25,         -- baja la sensibilidad sobre un enemigo
-		AimPart = "Cabeza",         -- "Cabeza" o "Torso"
-		AimMode = "Suave",          -- "Suave" o "Fijo" (se pega al objetivo)
-		AimActivation = "Al apuntar", -- "Al apuntar" (clic der. / L2) o "Siempre"
+		AimPart = "Head",         -- "Head" o "Torso"
+		AimMode = "Smooth",          -- "Smooth" o "Lock" (se pega al objetivo)
+		AimActivation = "On aim", -- "On aim" (clic der. / L2) o "Always"
 		AimPrediction = 0,          -- segundos de adelanto según la velocidad del objetivo
 		AimShowCone = true,         -- dibujar el círculo de FOV
 		ConeColor = 1,              -- color del círculo: posición en ESP.Palette, o un Color3
@@ -147,15 +147,15 @@ local CONFIG = {
 		-- Objetivos
 		TeamCheck = true, IncludeNPCs = true, WallCheck = true, TargetDistance = 400,
 		-- ESP
-		ESPMaxDistance = 500, ESPFill = 0.65, TracerOrigin = "Arriba", ESPWeapon = true,
-		ESPShow = "Todos", -- "Todos", "Jugadores" o "NPCs"
+		ESPMaxDistance = 500, ESPFill = 0.65, TracerOrigin = "Top", ESPWeapon = true,
+		ESPShow = "All", -- "All", "Players" o "NPCs"
 		ESPVisColor = true, -- color según si lo tienes a la vista o detrás de una pared
 		ESPPerf = true,     -- menos siluetas, y los lejanos se actualizan con menos frecuencia
 		ESPEnemyColor = 1, ESPAllyColor = 2, ESPNPCColor = 3, -- posición en ESP.Palette, o un Color3
 		ESPVisibleColor = 4, ESPHiddenColor = 1, -- a la vista / detrás de una pared
 		RadarRange = 150,
 		-- Mira
-		CrosshairStyle = "Cruz", CrosshairSize = 8, CrosshairGap = 4,
+		CrosshairStyle = "Cross", CrosshairSize = 8, CrosshairGap = 4,
 		MouseFx = true, MouseFxSpeed = 1, -- palitos que giran alrededor del mouse
 		-- Mundo
 		XRayAmount = 0.6, GravityValue = 80,
@@ -169,21 +169,21 @@ local CONFIG = {
 		Watermark = false, WatermarkBG = true, WatermarkInfo = true, -- Watermark: logo con FPS, ping y hora
 	},
 
-	-- Configs rápidas (Config > Configs rápidas). Cambia o agrega las que quieras.
+	-- Configs rápidas (Config > Quick configs). Cambia o agrega las que quieras.
 	Presets = {
 		{ "Legit", {
-			AimAssist = true, AimMode = "Suave", AimStrength = 0.3, AimFOV = 6, AimFriction = 0.2,
+			AimAssist = true, AimMode = "Smooth", AimStrength = 0.3, AimFOV = 6, AimFriction = 0.2,
 			AimPart = "Torso", AimPrediction = 0, TriggerBot = false,
 			ESPHighlight = true, ESPNames = false, ESPHealth = false, ESPTracers = false,
 		} },
 		{ "Normal", {
-			AimAssist = true, AimMode = "Suave", AimStrength = 0.55, AimFOV = 10, AimFriction = 0.3,
-			AimPart = "Cabeza", AimPrediction = 0.05, TriggerBot = false,
+			AimAssist = true, AimMode = "Smooth", AimStrength = 0.55, AimFOV = 10, AimFriction = 0.3,
+			AimPart = "Head", AimPrediction = 0.05, TriggerBot = false,
 			ESPHighlight = true, ESPNames = true, ESPHealth = true, ESPTracers = false,
 		} },
 		{ "Rage", {
-			AimAssist = true, AimMode = "Fijo", AimStrength = 1, AimFOV = 25, AimFriction = 0.5,
-			AimPart = "Cabeza", AimPrediction = 0.1, TriggerBot = true,
+			AimAssist = true, AimMode = "Lock", AimStrength = 1, AimFOV = 25, AimFriction = 0.5,
+			AimPart = "Head", AimPrediction = 0.1, TriggerBot = true,
 			ESPHighlight = true, ESPNames = true, ESPHealth = true, ESPTracers = true,
 			ESPBoxes = true, ESPArrows = true,
 		} },
@@ -212,19 +212,19 @@ local CONFIG = {
 		PerfHighlights = 6,  -- siluetas en modo rendimiento (son lo que más pesa en la gráfica)
 		MaxHighlights = 31, -- siluetas a la vez; los demás objetivos usan caja
 		Colors = {
-			-- Enemy, Ally, NPC, Visible y Hidden los elige cada jugador en Visuales > Colores del ESP
+			-- Enemy, Ally, NPC, Visible y Hidden los elige cada jugador en Visuals > ESP colors
 			Priority = Color3.fromRGB(255, 215, 0),  -- jugadores "fijados"
 			Ignored = Color3.fromRGB(140, 140, 150), -- jugadores "ignorados"
 		},
 		-- Colores que se pueden elegir en el menú. Cambia los que quieras (caben 7).
 		Palette = {
-			{ "Rojo", Color3.fromRGB(255, 70, 85) },
-			{ "Celeste", Color3.fromRGB(0, 200, 255) },
-			{ "Naranja", Color3.fromRGB(255, 180, 40) },
-			{ "Verde", Color3.fromRGB(70, 255, 120) },
-			{ "Morado", Color3.fromRGB(170, 100, 255) },
-			{ "Rosa", Color3.fromRGB(255, 90, 200) },
-			{ "Blanco", Color3.fromRGB(255, 255, 255) },
+			{ "Red", Color3.fromRGB(255, 70, 85) },
+			{ "Light blue", Color3.fromRGB(0, 200, 255) },
+			{ "Orange", Color3.fromRGB(255, 180, 40) },
+			{ "Green", Color3.fromRGB(70, 255, 120) },
+			{ "Purple", Color3.fromRGB(170, 100, 255) },
+			{ "Pink", Color3.fromRGB(255, 90, 200) },
+			{ "White", Color3.fromRGB(255, 255, 255) },
 		},
 	},
 }
@@ -731,7 +731,7 @@ do
 	-- Se registran si los usa el combate (IncludeNPCs) o el ESP (ESPShow)
 	local npcsOn = false
 	syncNPCs = function()
-		local on = S.IncludeNPCs or S.ESPShow ~= "Jugadores"
+		local on = S.IncludeNPCs or S.ESPShow ~= "Players"
 		if on == npcsOn then return end
 		npcsOn = on
 		disconnectAll(npcConns)
@@ -887,7 +887,7 @@ end
 ----------------------------------------------------------------------
 local AIM_PARTS = {
 	Torso = { "UpperTorso", "Torso", "HumanoidRootPart" },
-	Cabeza = { "Head", "UpperTorso", "Torso", "HumanoidRootPart" },
+	Head = { "Head", "UpperTorso", "Torso", "HumanoidRootPart" },
 }
 local aim = { target = nil, since = 0, offset = Vector3.zero }
 
@@ -970,7 +970,7 @@ end
 local function aimStep(dt, cam, myChar, myHum, screenPoint)
 	if not S.AimAssist or not myHum or myHum.Health <= 0 then clearAim() return end
 	local kind = getInputKind()
-	if S.AimActivation == "Al apuntar" and not isAiming(kind) then clearAim() return end
+	if S.AimActivation == "On aim" and not isAiming(kind) then clearAim() return end
 
 	local camPos = cam.CFrame.Position
 	local aimDir = cam:ViewportPointToRay(screenPoint.X, screenPoint.Y).Direction.Unit
@@ -995,7 +995,7 @@ local function aimStep(dt, cam, myChar, myHum, screenPoint)
 	if now - aim.since < CONFIG.Aim.ReactionTime then return end
 
 	local alpha
-	if S.AimMode == "Fijo" then
+	if S.AimMode == "Lock" then
 		alpha = 1 -- se pega al objetivo
 	else
 		-- 0% = ayuda leve, 100% = casi instantáneo
@@ -1398,7 +1398,7 @@ do
 
 	-- Qué se dibuja, según Visuales > ESP > Mostrar
 	local function isShown(kind)
-		if kind == "NPC" then return S.ESPShow ~= "Jugadores" end
+		if kind == "NPC" then return S.ESPShow ~= "Players" end
 		return S.ESPShow ~= "NPCs" and isHostile(kind)
 	end
 
@@ -1477,8 +1477,8 @@ do
 		end
 
 		local vp = cam.ViewportSize
-		local origin = (S.TracerOrigin == "Centro" and vp / 2)
-			or (S.TracerOrigin == "Arriba" and Vector2.new(vp.X / 2, 0))
+		local origin = (S.TracerOrigin == "Center" and vp / 2)
+			or (S.TracerOrigin == "Top" and Vector2.new(vp.X / 2, 0))
 			or Vector2.new(vp.X / 2, vp.Y - 8)
 
 		local focal = vp.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2))
@@ -1685,7 +1685,7 @@ setSetting = function(key, value, silent)
 	if info then
 		updateArrayList()
 		if not silent then
-			notify(info.Name, value and "Activado" or "Desactivado", value and THEME.Accent or THEME.SubText)
+			notify(info.Name, value and "Enabled" or "Disabled", value and THEME.Accent or THEME.SubText)
 		end
 	end
 end
@@ -1694,14 +1694,14 @@ local function panic()
 	for name in pairs(MODULES) do
 		if S[name] then setSetting(name, false, true) end
 	end
-	notify("Todo apagado", "Se desactivaron todos los módulos.", THEME.Danger)
+	notify("Everything off", "All modules were turned off.", THEME.Danger)
 end
 
 
 ----------------------------------------------------------------------
 -- EXTRAS: mira, hitmarker, estadísticas, radar, rayos X, gravedad
 ----------------------------------------------------------------------
-local hudEdit = { on = false, pieces = { HudWatermark = { obj = watermark, name = "Marca de agua" } } } -- ver MOVER EL HUD
+local hudEdit = { on = false, pieces = { HudWatermark = { obj = watermark, name = "Watermark" } } } -- ver MOVER EL HUD
 local stats = { kills = 0, deaths = 0, hits = 0, streak = 0, best = 0, joined = os.clock(), lastFire = -math.huge }
 
 -- Mira personalizada + hitmarker + estadísticas
@@ -1764,7 +1764,7 @@ do
 		if drawn.color == color and drawn.style == style and drawn.size == size and drawn.gap == gap then return end
 		drawn.color, drawn.style, drawn.size, drawn.gap = color, style, size, gap
 		for i, a in ipairs(arms) do
-			a.Visible = style == "Cruz"
+			a.Visible = style == "Cross"
 			a.BackgroundColor3 = color
 			local horizontal = i <= 2
 			local sign = (i % 2 == 0) and 1 or -1
@@ -1772,11 +1772,11 @@ do
 			a.Size = horizontal and UDim2.fromOffset(size, 2) or UDim2.fromOffset(2, size)
 			a.Position = horizontal and UDim2.fromOffset(sign * offset, 0) or UDim2.fromOffset(0, sign * offset)
 		end
-		dot.Visible = style ~= "Cruz"
+		dot.Visible = style ~= "Cross"
 		dot.BackgroundColor3 = color
-		local dotSize = style == "Punto" and math.max(3, math.floor(size / 2)) or 3
+		local dotSize = style == "Dot" and math.max(3, math.floor(size / 2)) or 3
 		dot.Size = UDim2.fromOffset(dotSize, dotSize)
-		ring.Visible = style == "Círculo"
+		ring.Visible = style == "Circle"
 		ring.Size = UDim2.fromOffset((size + gap) * 2, (size + gap) * 2)
 		ringStroke.Color = color
 	end)
@@ -1873,7 +1873,7 @@ do
 				stats.best = math.max(stats.best, stats.streak)
 				local p = Players:GetPlayerFromCharacter(model)
 				local who = p and p.DisplayName or model.Name
-				notify("Eliminado", who .. (stats.streak > 1 and ("  ·  racha x" .. stats.streak) or ""), THEME.Danger)
+				notify("Eliminated", who .. (stats.streak > 1 and ("  ·  streak x" .. stats.streak) or ""), THEME.Danger)
 			end
 			if S.Hitmarker then showHit(kill) end
 			if S.DamageNumbers then showDamage(hum, root, lost, kill) end
@@ -2048,7 +2048,7 @@ do
 	local hpFill = new("Frame", { Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, Parent = hpBack })
 	corner(hpFill)
 
-	hudEdit.pieces.HudTarget = { obj = card, name = "Info del objetivo" }
+	hudEdit.pieces.HudTarget = { obj = card, name = "Target info" }
 	local current
 	local acc = 0
 	connect(RunService.Heartbeat, function(dt)
@@ -2059,7 +2059,7 @@ do
 		if hudEdit.on then -- muestra vacía para poder colocarla
 			card.Visible = true
 			current = nil
-			nameLabel.Text, infoLabel.Text, pic.Image = "Objetivo", "vida  ·  distancia  ·  arma", ""
+			nameLabel.Text, infoLabel.Text, pic.Image = "Target", "health  ·  distance  ·  weapon", ""
 			return
 		end
 		if not S.TargetHUD or not cam then
@@ -2116,7 +2116,7 @@ do
 		Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
 		Font = THEME.Mono, TextSize = 12, TextColor3 = THEME.Text2, Text = "", Parent = box,
 	})
-	hudEdit.pieces.HudKills = { obj = box, name = "Contador" }
+	hudEdit.pieces.HudKills = { obj = box, name = "Counter" }
 	local acc = 0
 	connect(RunService.Heartbeat, function(dt)
 		acc += dt
@@ -2125,7 +2125,7 @@ do
 		box.Visible = S.KillCounter or hudEdit.on
 		if not box.Visible then return end
 		local kd = stats.deaths > 0 and stats.kills / stats.deaths or stats.kills
-		label.Text = string.format("BAJAS %d  ·  RACHA %d  ·  K/D %.2f", stats.kills, stats.streak, kd)
+		label.Text = string.format("KILLS %d  ·  STREAK %d  ·  K/D %.2f", stats.kills, stats.streak, kd)
 	end)
 end
 
@@ -2391,7 +2391,7 @@ do
 	corner(statusDot)
 	accentGradient(statusDot)
 	footerLeft = new("TextLabel", {
-		Text = "conectado", Font = THEME.Mono, TextSize = 11, TextColor3 = THEME.SubText, BackgroundTransparency = 1,
+		Text = "connected", Font = THEME.Mono, TextSize = 11, TextColor3 = THEME.SubText, BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(0.7, -28, 1, 0),
 		ZIndex = 2, Parent = footer,
 	})
@@ -2931,7 +2931,7 @@ local function bindClick(b, text, callback, danger)
 	b.Activated:Connect(function()
 		if danger and not armed then
 			armed = true
-			b.Text = "¿Seguro? Clic otra vez"
+			b.Text = "Sure? Click again"
 			task.delay(2.5, function()
 				if armed then
 					armed = false
@@ -2988,7 +2988,7 @@ local KEY_NAMES = {
 	LeftAlt = "LAlt", RightAlt = "RAlt", Backquote = "`",
 }
 local function keyText(kc)
-	if not kc then return "Ninguna" end
+	if not kc then return "None" end
 	return KEY_NAMES[kc.Name] or kc.Name
 end
 
@@ -3010,7 +3010,7 @@ local function makeKeybind(sec, bindName, label, tipText)
 	local st = stroke(chip, WHITE)
 	local function refresh()
 		local waiting = binding ~= nil and binding.name == bindName
-		chip.Text = waiting and "Pulsa..." or keyText(KEYBINDS[bindName])
+		chip.Text = waiting and "Press..." or keyText(KEYBINDS[bindName])
 		chip.TextColor3 = waiting and THEME.Accent or THEME.Text
 		st.Color = waiting and THEME.Accent or WHITE
 		st.Transparency = waiting and 0 or 0.78
@@ -3066,7 +3066,7 @@ local function makeSwatches(sec, key, label, presets)
 		local value = S[key]
 		live.openPicker(key, typeof(value) == "Color3" and value or presets[value][2], custom)
 	end)
-	attachTip(custom, "Elige cualquier color")
+	attachTip(custom, "Pick any color")
 	indexOption(row, label, "color")
 	local function refresh()
 		local free = typeof(S[key]) == "Color3"
@@ -3123,7 +3123,7 @@ local function resetAll()
 	end
 	KEYBINDS = table.clone(CONFIG.Keybinds)
 	for _, fn in ipairs(chipRefreshers) do fn() end
-	notify("Restablecido", "Todo volvió a los valores por defecto.")
+	notify("Reset", "Everything is back to default.")
 end
 
 local function applyPreset(preset)
@@ -3132,7 +3132,7 @@ local function applyPreset(preset)
 			setSetting(key, value, true)
 		end
 	end
-	notify("Config " .. preset[1], "Aplicada.")
+	notify("Config " .. preset[1], "Applied.")
 end
 
 local sessionSlots = {}
@@ -3141,13 +3141,13 @@ local function saveSlot(i)
 	local saved = {}
 	for key in pairs(DEFAULTS) do saved[key] = S[key] end
 	sessionSlots[i] = { settings = saved, keys = table.clone(KEYBINDS), time = clockText() }
-	notify("Slot " .. i, "Config guardada.")
+	notify("Slot " .. i, "Config saved.")
 end
 
 local function loadSlot(i)
 	local slot = sessionSlots[i]
 	if not slot then
-		notify("Slot " .. i .. " vacío", "Primero guarda una config ahí.", THEME.Warning)
+		notify("Slot " .. i .. " empty", "Save a config there first.", THEME.Warning)
 		return
 	end
 	for key, value in pairs(slot.settings) do
@@ -3155,7 +3155,7 @@ local function loadSlot(i)
 	end
 	KEYBINDS = table.clone(slot.keys)
 	for _, fn in ipairs(chipRefreshers) do fn() end
-	notify("Slot " .. i, "Config cargada.")
+	notify("Slot " .. i, "Config loaded.")
 end
 
 ----------------------------------------------------------------------
@@ -3164,149 +3164,149 @@ end
 
 -- COMBATE ----------------------------------------------------------
 do
-	local left, right = makeTab("Combate", 1)
+	local left, right = makeTab("Combat", 1)
 
 	local sec = makeSection(left, "Aimbot")
-	makeToggle(sec, "AimAssist", "Activar aimbot", "Mueve tu mira hacia el enemigo más cercano al centro.")
-	makeSegment(sec, "AimMode", "Modo", { "Suave", "Fijo" }, "Suave: te ayuda a seguirlo. Fijo: la mira se pega al objetivo.")
-	makeSlider(sec, "AimStrength", "Fuerza", 0, 1, 0.05, fmtPct, "Qué tan rápido va la mira al objetivo (modo Suave).")
-	makeSlider(sec, "AimFOV", "FOV", 2, 40, 1, function(v) return fmtInt(v) .. "°" end, "Tamaño del círculo donde busca enemigos.")
-	makeSegment(sec, "AimPart", "Apuntar a", { "Cabeza", "Torso" })
-	makeSegment(sec, "AimActivation", "Se activa", { "Al apuntar", "Siempre" }, "Al apuntar: solo con clic derecho / L2. En móvil siempre está activo.")
-	makeSlider(sec, "AimPrediction", "Predicción", 0, 0.25, 0.01, fmtSec, "Apunta adonde estará el enemigo si se está moviendo.")
-	makeSlider(sec, "AimFriction", "Pegajosidad", 0, 0.9, 0.05, fmtPct, "Baja tu sensibilidad cuando la mira pasa sobre un enemigo.")
-	makeToggle(sec, "AimShowCone", "Mostrar círculo de FOV", "Sale cuando el aimbot está encendido.")
+	makeToggle(sec, "AimAssist", "Enable aimbot", "Moves your aim to the enemy closest to the center.")
+	makeSegment(sec, "AimMode", "Mode", { "Smooth", "Lock" }, "Smooth: helps you track. Lock: your aim sticks to the target.")
+	makeSlider(sec, "AimStrength", "Strength", 0, 1, 0.05, fmtPct, "How fast your aim moves to the target (Smooth mode).")
+	makeSlider(sec, "AimFOV", "FOV", 2, 40, 1, function(v) return fmtInt(v) .. "°" end, "Size of the circle where it looks for enemies.")
+	makeSegment(sec, "AimPart", "Aim at", { "Head", "Torso" })
+	makeSegment(sec, "AimActivation", "Activation", { "On aim", "Always" }, "On aim: only with right click / L2. Always active on mobile.")
+	makeSlider(sec, "AimPrediction", "Prediction", 0, 0.25, 0.01, fmtSec, "Aims where a moving enemy is going to be.")
+	makeSlider(sec, "AimFriction", "Stickiness", 0, 0.9, 0.05, fmtPct, "Lowers your sensitivity when you aim over an enemy.")
+	makeToggle(sec, "AimShowCone", "Show FOV circle", "Shown while the aimbot is on.")
 	makeSwatches(sec, "ConeColor", "Color", CONFIG.ESP.Palette)
-	makeSlider(sec, "ConeFill", "Vidrio", 0, 1, 0.05, fmtPct, "Qué tan sólido se ve el relleno del círculo.")
+	makeSlider(sec, "ConeFill", "Glass", 0, 1, 0.05, fmtPct, "How solid the circle's fill looks.")
 
 	if MODULES.TriggerBot.Available then
 		sec = makeSection(right, "Triggerbot")
-		makeToggle(sec, "TriggerBot", "Activar triggerbot", "Dispara solo cuando la mira está sobre un enemigo.")
-		makeSlider(sec, "TriggerDelay", "Reacción", 0, 0.5, 0.01, function(v) return fmtInt(v * 1000) .. " ms" end, "Espera antes del primer disparo.")
-		makeSlider(sec, "TriggerRate", "Cadencia", 1, 15, 1, function(v) return fmtInt(v) .. "/s" end, "Disparos máximos por segundo.")
+		makeToggle(sec, "TriggerBot", "Enable triggerbot", "Shoots by itself when you aim over an enemy.")
+		makeSlider(sec, "TriggerDelay", "Reaction", 0, 0.5, 0.01, function(v) return fmtInt(v * 1000) .. " ms" end, "Delay before the first shot.")
+		makeSlider(sec, "TriggerRate", "Fire rate", 1, 15, 1, function(v) return fmtInt(v) .. "/s" end, "Maximum shots per second.")
 	end
 
 	if MODULES.HitboxExpand.Available then
 		sec = makeSection(right, "Hitbox")
-		makeToggle(sec, "HitboxExpand", "Cabezas grandes", "Agranda la cabeza de los enemigos en tu pantalla para acertar más fácil.")
-		makeSlider(sec, "HitboxSize", "Tamaño", 2, 8, 0.5, fmtStuds)
-		makeNote(sec, "Funciona si tus armas detectan el golpe en el cliente (la mayoría lo hace).")
+		makeToggle(sec, "HitboxExpand", "Big heads", "Makes enemy heads bigger on your screen so they're easier to hit.")
+		makeSlider(sec, "HitboxSize", "Size", 2, 8, 0.5, fmtStuds)
+		makeNote(sec, "Works if your weapons detect hits on the client (most do).")
 	end
 
-	sec = makeSection(right, "Objetivos")
-	makeToggle(sec, "TeamCheck", "Ignorar compañeros")
-	makeToggle(sec, "IncludeNPCs", "Incluir NPCs")
-	makeToggle(sec, "WallCheck", "Comprobar paredes", "El aimbot y el triggerbot no actúan a través de muros.")
-	makeSlider(sec, "TargetDistance", "Distancia máx.", 50, 1000, 25, fmtStuds)
+	sec = makeSection(right, "Targets")
+	makeToggle(sec, "TeamCheck", "Ignore teammates")
+	makeToggle(sec, "IncludeNPCs", "Include NPCs")
+	makeToggle(sec, "WallCheck", "Wall check", "The aimbot and triggerbot don't work through walls.")
+	makeSlider(sec, "TargetDistance", "Max distance", 50, 1000, 25, fmtStuds)
 end
 
 -- VISUALES ----------------------------------------------------------
 do
-	local left, right = makeTab("Visuales", 2)
+	local left, right = makeTab("Visuals", 2)
 
 	local sec = makeSection(left, "ESP")
-	makeSegment(sec, "ESPShow", "Mostrar", { "Todos", "Jugadores", "NPCs" }, "Elige a quién se le dibuja el ESP.")
-	makeToggle(sec, "ESPHighlight", "Siluetas", "Contorno de color a través de las paredes.")
-	makeToggle(sec, "ESPBoxes", "Cajas", "Recuadro ajustado al tamaño de cada objetivo.")
-	makeToggle(sec, "ESPNames", "Nombre y distancia")
-	makeToggle(sec, "ESPWeapon", "Mostrar arma", "Agrega al nombre el arma que tiene en la mano.")
-	makeToggle(sec, "ESPHealth", "Barras de vida")
-	makeToggle(sec, "ESPTracers", "Tracers", "Líneas desde tu pantalla hasta cada objetivo.")
-	makeSegment(sec, "TracerOrigin", "Origen de tracers", { "Arriba", "Centro", "Abajo" })
-	makeToggle(sec, "ESPArrows", "Flechas", "Señalan a los enemigos que están fuera de tu pantalla.")
-	makeSlider(sec, "ESPFill", "Relleno", 0, 1, 0.05, function(v) return fmtInt((1 - v) * 100) .. "%" end, "Qué tan sólida se ve la silueta.")
-	makeSlider(sec, "ESPMaxDistance", "Distancia máx.", 50, 1000, 25, fmtStuds)
+	makeSegment(sec, "ESPShow", "Show", { "All", "Players", "NPCs" }, "Choose who the ESP is drawn on.")
+	makeToggle(sec, "ESPHighlight", "Outlines", "Colored outline through walls.")
+	makeToggle(sec, "ESPBoxes", "Boxes", "Box fitted to each target's size.")
+	makeToggle(sec, "ESPNames", "Name and distance")
+	makeToggle(sec, "ESPWeapon", "Show weapon", "Adds the weapon they're holding to the name.")
+	makeToggle(sec, "ESPHealth", "Health bars")
+	makeToggle(sec, "ESPTracers", "Tracers", "Lines from your screen to each target.")
+	makeSegment(sec, "TracerOrigin", "Tracer origin", { "Top", "Center", "Bottom" })
+	makeToggle(sec, "ESPArrows", "Arrows", "Point to enemies that are off your screen.")
+	makeSlider(sec, "ESPFill", "Fill", 0, 1, 0.05, function(v) return fmtInt((1 - v) * 100) .. "%" end, "How solid the outline's fill looks.")
+	makeSlider(sec, "ESPMaxDistance", "Max distance", 50, 1000, 25, fmtStuds)
 
-	makeToggle(sec, "ESPPerf", "Modo rendimiento", "Menos siluetas (el resto usa caja) y los lejanos se actualizan menos.")
+	makeToggle(sec, "ESPPerf", "Performance mode", "Fewer outlines (the rest use boxes), and far targets update less often.")
 
-	sec = makeSection(left, "Colores del ESP")
-	makeToggle(sec, "ESPVisColor", "Color por visibilidad", "Un color si lo tienes a la vista y otro si está tapado. Apágalo para usar los de enemigos, aliados y NPCs.")
-	makeSwatches(sec, "ESPVisibleColor", "A la vista", CONFIG.ESP.Palette)
-	makeSwatches(sec, "ESPHiddenColor", "Tapado", CONFIG.ESP.Palette)
-	makeSwatches(sec, "ESPEnemyColor", "Enemigos", CONFIG.ESP.Palette)
-	makeSwatches(sec, "ESPAllyColor", "Aliados", CONFIG.ESP.Palette)
+	sec = makeSection(left, "ESP colors")
+	makeToggle(sec, "ESPVisColor", "Color by visibility", "One color when you can see them, another when they're covered. Turn it off to use the enemy, ally and NPC colors.")
+	makeSwatches(sec, "ESPVisibleColor", "Visible", CONFIG.ESP.Palette)
+	makeSwatches(sec, "ESPHiddenColor", "Covered", CONFIG.ESP.Palette)
+	makeSwatches(sec, "ESPEnemyColor", "Enemies", CONFIG.ESP.Palette)
+	makeSwatches(sec, "ESPAllyColor", "Allies", CONFIG.ESP.Palette)
 	makeSwatches(sec, "ESPNPCColor", "NPCs", CONFIG.ESP.Palette)
 
 	if MODULES.Radar.Available then
 		sec = makeSection(right, "Radar")
-		makeToggle(sec, "Radar", "Mostrar radar", "Mini mapa arriba a la derecha. Hacia arriba es hacia donde miras.")
-		makeSlider(sec, "RadarRange", "Alcance", 50, 500, 10, fmtStuds)
+		makeToggle(sec, "Radar", "Show radar", "Minimap at the top right. Up is where you're looking.")
+		makeSlider(sec, "RadarRange", "Range", 50, 500, 10, fmtStuds)
 	end
 
-	sec = makeSection(right, "Mira")
-	makeToggle(sec, "Crosshair", "Mira personalizada", "Se pone roja cuando el aimbot tiene un objetivo.")
-	makeSegment(sec, "CrosshairStyle", "Estilo", { "Cruz", "Punto", "Círculo" })
-	makeSlider(sec, "CrosshairSize", "Tamaño", 2, 20, 1, fmtInt)
-	makeSlider(sec, "CrosshairGap", "Separación", 0, 12, 1, fmtInt)
-	makeToggle(sec, "Hitmarker", "Hitmarker", "Marca una X en la mira cada vez que le das a alguien.")
-	makeToggle(sec, "DamageNumbers", "Números de daño", "El daño que haces flota sobre el enemigo.")
+	sec = makeSection(right, "Crosshair")
+	makeToggle(sec, "Crosshair", "Custom crosshair", "Turns red when the aimbot has a target.")
+	makeSegment(sec, "CrosshairStyle", "Style", { "Cross", "Dot", "Circle" })
+	makeSlider(sec, "CrosshairSize", "Size", 2, 20, 1, fmtInt)
+	makeSlider(sec, "CrosshairGap", "Gap", 0, 12, 1, fmtInt)
+	makeToggle(sec, "Hitmarker", "Hitmarker", "Shows an X on your crosshair every time you hit someone.")
+	makeToggle(sec, "DamageNumbers", "Damage numbers", "The damage you deal floats above the enemy.")
 
 	sec = makeSection(right, "Mouse")
-	makeToggle(sec, "MouseFx", "Mouse animado", "Palitos que giran y cambian de color alrededor del mouse.")
-	makeSlider(sec, "MouseFxSpeed", "Velocidad", 0.25, 3, 0.25, function(v) return string.format("%.2fx", v) end)
+	makeToggle(sec, "MouseFx", "Animated mouse", "Spinning lines that change color around your mouse.")
+	makeSlider(sec, "MouseFxSpeed", "Speed", 0.25, 3, 0.25, function(v) return string.format("%.2fx", v) end)
 
 	sec = makeSection(right, "HUD")
-	makeToggle(sec, "TargetHUD", "Info del objetivo", "Tarjeta bajo la mira con nombre, vida, distancia y arma del enemigo.")
-	makeToggle(sec, "KillCounter", "Contador de bajas", "Bajas, racha y K/D arriba a la derecha.")
+	makeToggle(sec, "TargetHUD", "Target info", "Card under your crosshair with the enemy's name, health, distance and weapon.")
+	makeToggle(sec, "KillCounter", "Kill counter", "Kills, streak and K/D at the top right.")
 end
 
 -- JUGADOR -----------------------------------------------------------
 do
-	local left, right = makeTab("Jugador", 3)
+	local left, right = makeTab("Player", 3)
 
-	local sec = makeSection(left, "Movimiento")
+	local sec = makeSection(left, "Movement")
 	makeToggle(sec, "Speed", "Speed")
-	makeSlider(sec, "SpeedValue", "Velocidad", 16, 120, 1, fmtInt)
-	makeToggle(sec, "JumpBoost", "Super salto")
-	makeSlider(sec, "JumpValue", "Altura", 7, 60, 1, fmtStuds)
-	makeToggle(sec, "InfJump", "Salto infinito", "Vuelve a saltar en el aire.")
-	makeToggle(sec, "Noclip", "Noclip", "Atraviesa paredes.")
+	makeSlider(sec, "SpeedValue", "Speed", 16, 120, 1, fmtInt)
+	makeToggle(sec, "JumpBoost", "Super jump")
+	makeSlider(sec, "JumpValue", "Height", 7, 60, 1, fmtStuds)
+	makeToggle(sec, "InfJump", "Infinite jump", "Jump again in mid-air.")
+	makeToggle(sec, "Noclip", "Noclip", "Walk through walls.")
 
 	if MODULES.Spinbot.Available then
 		sec = makeSection(right, "Spinbot")
-		makeToggle(sec, "Spinbot", "Activar spinbot", "Tu personaje gira sin parar: más difícil de acertar.")
-		makeSlider(sec, "SpinSpeed", "Velocidad", 180, 1800, 30, function(v) return fmtInt(v) .. "°/s" end)
+		makeToggle(sec, "Spinbot", "Enable spinbot", "Your character spins nonstop, so it's harder to hit.")
+		makeSlider(sec, "SpinSpeed", "Speed", 180, 1800, 30, function(v) return fmtInt(v) .. "°/s" end)
 	end
 end
 
 -- MUNDO -------------------------------------------------------------
 do
-	local left, right = makeTab("Mundo", 4)
+	local left, right = makeTab("World", 4)
 
-	local sec = makeSection(left, "Iluminación")
-	makeToggle(sec, "Fullbright", "Fullbright", "Sin sombras, niebla ni oscuridad.")
-	makeToggle(sec, "HackerVision", "Visión hacker", "Filtro de color con tu acento.")
-	makeSlider(sec, "ClockTime", "Hora del día", 0, 24, 0.25, function(v)
+	local sec = makeSection(left, "Lighting")
+	makeToggle(sec, "Fullbright", "Fullbright", "No shadows, fog or darkness.")
+	makeToggle(sec, "HackerVision", "Hacker vision", "Color filter using your accent color.")
+	makeSlider(sec, "ClockTime", "Time of day", 0, 24, 0.25, function(v)
 		local h = math.floor(v)
 		return string.format("%02d:%02d", h, math.floor((v - h) * 60 + 0.5))
 	end)
 
-	sec = makeSection(left, "Cámara")
-	makeSlider(sec, "FOV", "Campo de visión", 70, 120, 1, function(v) return fmtInt(v) .. "°" end)
-	makeSlider(sec, "MaxZoom", "Zoom máximo", 5, 400, 5, fmtStuds)
+	sec = makeSection(left, "Camera")
+	makeSlider(sec, "FOV", "Field of view", 70, 120, 1, function(v) return fmtInt(v) .. "°" end)
+	makeSlider(sec, "MaxZoom", "Max zoom", 5, 400, 5, fmtStuds)
 
 	if MODULES.XRay.Available then
-		sec = makeSection(right, "Rayos X")
-		makeToggle(sec, "XRay", "Rayos X", "Vuelve transparente el mapa para ver a través de las paredes.")
-		makeSlider(sec, "XRayAmount", "Transparencia", 0.2, 0.9, 0.05, fmtPct)
-		makeNote(sec, "Solo cambia en tu pantalla. Los demás ven el mapa normal.")
+		sec = makeSection(right, "X-Ray")
+		makeToggle(sec, "XRay", "X-Ray", "Makes the map see-through so you can look through walls.")
+		makeSlider(sec, "XRayAmount", "Transparency", 0.2, 0.9, 0.05, fmtPct)
+		makeNote(sec, "Only changes on your screen. Everyone else sees the normal map.")
 	end
 
 	if MODULES.LowGravity.Available then
-		sec = makeSection(right, "Gravedad")
-		makeToggle(sec, "LowGravity", "Cambiar gravedad", "Solo afecta a tu personaje.")
-		makeSlider(sec, "GravityValue", "Gravedad", 10, 196, 2, fmtInt)
-		makeNote(sec, "Normal: " .. fmtInt(ORIGINAL.Gravity) .. ". Más bajo = saltas más alto y caes lento.")
+		sec = makeSection(right, "Gravity")
+		makeToggle(sec, "LowGravity", "Change gravity", "Only affects your character.")
+		makeSlider(sec, "GravityValue", "Gravity", 10, 196, 2, fmtInt)
+		makeNote(sec, "Normal: " .. fmtInt(ORIGINAL.Gravity) .. ". Lower = you jump higher and fall slower.")
 	end
 end
 
 -- JUGADORES ---------------------------------------------------------
 do
-	local left, right = makeTab("Jugadores", 5)
+	local left, right = makeTab("Players", 5)
 	local rows = {}
 
-	local listSec = makeSection(left, "En el servidor")
-	local emptyNote = makeNote(listSec, "No hay más jugadores en el servidor.")
+	local listSec = makeSection(left, "In the server")
+	local emptyNote = makeNote(listSec, "There are no other players in the server.")
 
 	local banner = new("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.fromOffset(0, 26),
@@ -3323,9 +3323,9 @@ do
 		emptyNote.Visible = next(rows) == nil
 		local p = live.spectating
 		banner.Visible = p ~= nil
-		banner.Text = p and ("ESPIANDO  ·  " .. p.DisplayName) or ""
+		banner.Text = p and ("SPECTATING  ·  " .. p.DisplayName) or ""
 		if specNote then
-			specNote.Text = p and ("Estás viendo a " .. p.DisplayName .. ".") or "No estás espiando a nadie."
+			specNote.Text = p and ("You're watching " .. p.DisplayName .. ".") or "You're not spectating anyone."
 		end
 	end
 
@@ -3344,12 +3344,12 @@ do
 		end
 		local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 		if not hum then
-			notify("No disponible", p.DisplayName .. " no tiene personaje ahora.", THEME.Warning)
+			notify("Not available", p.DisplayName .. " has no character right now.", THEME.Warning)
 			return
 		end
 		live.spectating = p
 		workspace.CurrentCamera.CameraSubject = hum
-		notify("Espiando", p.DisplayName)
+		notify("Spectating", p.DisplayName)
 		refreshAll()
 	end
 
@@ -3400,12 +3400,12 @@ do
 			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder, Parent = bar,
 		})
-		local view, viewStroke = smallButton(bar, "Ver", 1)
-		local pin, pinStroke = smallButton(bar, "Fijar", 3)
-		local ignore, ignoreStroke = smallButton(bar, "Ignorar", 4)
-		attachTip(view, "Mira la partida desde su cámara.")
-		attachTip(pin, "El aimbot lo prefiere a él. Se marca en dorado.")
-		attachTip(ignore, "El aimbot y el triggerbot no lo atacan.")
+		local view, viewStroke = smallButton(bar, "View", 1)
+		local pin, pinStroke = smallButton(bar, "Focus", 3)
+		local ignore, ignoreStroke = smallButton(bar, "Ignore", 4)
+		attachTip(view, "Watch the game from their camera.")
+		attachTip(pin, "The aimbot prefers this player. Marked in gold.")
+		attachTip(ignore, "The aimbot and triggerbot won't attack this player.")
 
 		local function refresh()
 			local flag = targetFlags[p]
@@ -3431,21 +3431,21 @@ do
 			if root and myRoot then
 				table.insert(parts, math.floor((root.Position - myRoot.Position).Magnitude) .. " st")
 			end
-			sub.Text = #parts > 0 and table.concat(parts, "  ·  ") or "sin personaje"
+			sub.Text = #parts > 0 and table.concat(parts, "  ·  ") or "no character"
 		end
 
 		view.Activated:Connect(function() spectate(p) end)
 		pin.Activated:Connect(function()
 			targetFlags[p] = targetFlags[p] ~= "priority" and "priority" or nil
 			if targetFlags[p] then
-				notify("Objetivo fijado", "El aimbot prefiere a " .. p.DisplayName .. ".", CONFIG.ESP.Colors.Priority)
+				notify("Target focused", "The aimbot prefers " .. p.DisplayName .. ".", CONFIG.ESP.Colors.Priority)
 			end
 			refresh()
 		end)
 		ignore.Activated:Connect(function()
 			targetFlags[p] = targetFlags[p] ~= "ignore" and "ignore" or nil
 			if targetFlags[p] then
-				notify("Ignorado", "No se atacará a " .. p.DisplayName .. ".", THEME.SubText)
+				notify("Ignored", "Won't attack " .. p.DisplayName .. ".", THEME.SubText)
 			end
 			refresh()
 		end)
@@ -3471,24 +3471,24 @@ do
 	connect(Players.PlayerAdded, addRow)
 	connect(Players.PlayerRemoving, removeRow)
 
-	local sec = makeSection(right, "Espiar")
-	specNote = makeNote(sec, "No estás espiando a nadie.")
-	makeButton(sec, "Dejar de espiar", stopSpectate)
+	local sec = makeSection(right, "Spectate")
+	specNote = makeNote(sec, "You're not spectating anyone.")
+	makeButton(sec, "Stop spectating", stopSpectate)
 
-	sec = makeSection(right, "Sesión")
-	local statKills = makeStat(sec, "Eliminaciones")
-	local statDeaths = makeStat(sec, "Muertes")
+	sec = makeSection(right, "Session")
+	local statKills = makeStat(sec, "Kills")
+	local statDeaths = makeStat(sec, "Deaths")
 	local statKD = makeStat(sec, "K/D")
-	local statStreak = makeStat(sec, "Racha  ·  mejor")
-	local statHits = makeStat(sec, "Impactos")
-	local statTime = makeStat(sec, "Tiempo jugando")
+	local statStreak = makeStat(sec, "Streak  ·  best")
+	local statHits = makeStat(sec, "Hits")
+	local statTime = makeStat(sec, "Time played")
 
-	sec = makeSection(right, "Servidor")
-	local srvPlayers = makeStat(sec, "Jugadores")
+	sec = makeSection(right, "Server")
+	local srvPlayers = makeStat(sec, "Players")
 	local srvPing = makeStat(sec, "Ping")
 	local srvFps = makeStat(sec, "FPS")
-	makeStat(sec, "Lugar").Text = tostring(game.PlaceId)
-	makeStat(sec, "Servidor").Text = game.JobId ~= "" and string.sub(game.JobId, 1, 8) or "Studio"
+	makeStat(sec, "Place").Text = tostring(game.PlaceId)
+	makeStat(sec, "Server").Text = game.JobId ~= "" and string.sub(game.JobId, 1, 8) or "Studio"
 
 	live.updatePlayersTab = function(fpsNow, pingNow)
 		for _, r in pairs(rows) do r.update() end
@@ -3517,30 +3517,30 @@ end
 do
 	local left, right = makeTab("Config", 6)
 
-	local sec = makeSection(left, "Configs rápidas")
+	local sec = makeSection(left, "Quick configs")
 	local list = {}
 	for _, preset in ipairs(CONFIG.Presets) do
 		table.insert(list, { preset[1], function() applyPreset(preset) end })
 	end
-	makeButtonRow(sec, list, "Cambia aimbot y ESP de un clic.")
+	makeButtonRow(sec, list, "Changes the aimbot and ESP in one click.")
 
 	sec = makeSection(left, "Slots")
 	for i = 1, CONFIG.SessionSlots do
 		local status = makeNote(sec, "")
 		local function paint()
 			local slot = sessionSlots[i]
-			status.Text = "Slot " .. i .. "  ·  " .. (slot and ("guardado " .. slot.time) or "vacío")
+			status.Text = "Slot " .. i .. "  ·  " .. (slot and ("saved " .. slot.time) or "empty")
 			status.TextColor3 = slot and THEME.Text2 or THEME.SubText
 		end
 		paint()
 		makeButtonRow(sec, {
-			{ "Guardar", function() saveSlot(i); paint() end },
-			{ "Cargar", function() loadSlot(i) end },
+			{ "Save", function() saveSlot(i); paint() end },
+			{ "Load", function() loadSlot(i) end },
 		})
 	end
-	makeNote(sec, "Los slots duran mientras estés en el servidor.")
+	makeNote(sec, "Slots last while you're in the server.")
 
-	sec = makeSection(left, "Registro")
+	sec = makeSection(left, "Log")
 	local box = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 8 * 15 + 12), BackgroundColor3 = THEME.Bg, LayoutOrder = nextOrder(), Parent = sec,
 	})
@@ -3565,32 +3565,32 @@ do
 		end
 	end
 	logChanged()
-	makeButton(sec, "Limpiar registro", function()
+	makeButton(sec, "Clear log", function()
 		table.clear(logLines)
 		logChanged()
 	end)
 
-	sec = makeSection(right, "Interfaz")
+	sec = makeSection(right, "Interface")
 	makeSwatches(sec, "Accent", "Color", CONFIG.AccentPresets)
-	makeKeybind(sec, "Menu", "Abrir menú", "Clic y pulsa la tecla que quieras. Esc cancela.")
-	makeSlider(sec, "UIScale", "Tamaño", 0.75, 1.25, 0.05, fmtPct, "Si no cabe en tu pantalla, se encoge solo.")
-	makeButton(sec, "Mover HUD", function() live.startHudEdit() end, nil, "Arrastra el radar, el contador, la marca de agua y la info del objetivo.")
-	makeToggle(sec, "MenuButton", "Botón del gato", "El botón de abajo a la izquierda. En celular sale siempre.")
-	makeToggle(sec, "Notifications", "Notificaciones")
-	makeToggle(sec, "ArrayList", "Lista de módulos", "Los módulos activos, arriba a la derecha.")
+	makeKeybind(sec, "Menu", "Open menu", "Click, then press any key. Esc cancels.")
+	makeSlider(sec, "UIScale", "Size", 0.75, 1.25, 0.05, fmtPct, "It shrinks by itself if it doesn't fit your screen.")
+	makeButton(sec, "Move HUD", function() live.startHudEdit() end, nil, "Drag the radar, counter, watermark and target info.")
+	makeToggle(sec, "MenuButton", "Cat button", "The button at the bottom left. Always shown on mobile.")
+	makeToggle(sec, "Notifications", "Notifications")
+	makeToggle(sec, "ArrayList", "Module list", "Active modules, at the top right.")
 
-	sec = makeSection(right, "Marca de agua")
-	makeToggle(sec, "Watermark", "Mostrar", "El logo arriba a la derecha.")
-	makeToggle(sec, "WatermarkBG", "Fondo", "Apágalo para que el logo quede transparente, sin recuadro.")
-	makeToggle(sec, "WatermarkInfo", "FPS, ping y hora")
+	sec = makeSection(right, "Watermark")
+	makeToggle(sec, "Watermark", "Show", "The logo at the top right.")
+	makeToggle(sec, "WatermarkBG", "Background", "Turn it off to show the logo without a box.")
+	makeToggle(sec, "WatermarkInfo", "FPS, ping and time")
 
-	sec = makeSection(right, "Sistema")
-	makeButton(sec, "Apagar todos los módulos", function() panic() end)
+	sec = makeSection(right, "System")
+	makeButton(sec, "Turn off all modules", function() panic() end)
 	if CONFIG.Key.Enabled then
-		makeButton(sec, "Poner otra key", function() live.redeemMore() end, nil, "Si dura más que la actual, te quedas con esa.")
+		makeButton(sec, "Enter another key", function() live.redeemMore() end, nil, "If it lasts longer than your current one, you keep it.")
 	end
-	makeButton(sec, "Restablecer todo", resetAll, true, "Vuelve a los valores por defecto.")
-	makeButton(sec, "Cerrar GrimCat", function() live.cleanup() end, true, "Apaga todo y quita la interfaz.")
+	makeButton(sec, "Reset everything", resetAll, true, "Back to the default values.")
+	makeButton(sec, "Close GrimCat", function() live.cleanup() end, true, "Turns everything off and removes the interface.")
 end
 
 ----------------------------------------------------------------------
@@ -3613,7 +3613,7 @@ do
 	local box = new("TextBox", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -52, 0.5, 0), Size = UDim2.fromOffset(220, 30),
 		BackgroundColor3 = THEME.Element, Font = THEME.Font, TextSize = 13, TextColor3 = THEME.Text, Text = "",
-		PlaceholderText = "Buscar opción...", PlaceholderColor3 = THEME.SubText, ClearTextOnFocus = false,
+		PlaceholderText = "Search options...", PlaceholderColor3 = THEME.SubText, ClearTextOnFocus = false,
 		TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Parent = header,
 	})
 	corner(box, 10)
@@ -3689,7 +3689,7 @@ do
 		rows[i] = { button = row, name = name, where = where }
 	end
 	local empty = new("TextLabel", {
-		Text = "Sin resultados", Font = THEME.Font, TextSize = 12, TextColor3 = THEME.SubText, BackgroundTransparency = 1,
+		Text = "No results", Font = THEME.Font, TextSize = 12, TextColor3 = THEME.SubText, BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 28), LayoutOrder = MAX + 1, Visible = false, Parent = list,
 	})
 
@@ -3800,7 +3800,7 @@ local stage = new("CanvasGroup", {
 	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Visible = false, Parent = gui,
 })
 
-subtitle.Text = CONFIG.Version .. "  ·  conectado"
+subtitle.Text = CONFIG.Version .. "  ·  connected"
 
 -- Pantalla de carga: mundo desenfocado, logo y barra. Llama a onReveal cuando toca mostrar el menú.
 local function playLoader(onReveal)
@@ -3895,9 +3895,9 @@ local function playLoader(onReveal)
 		task.wait(0.4)
 
 		local steps = {
-			{ 0.4, "Preparando interfaz" },
-			{ 0.8, "Aplicando configuración" },
-			{ 1, "Listo" },
+			{ 0.4, "Preparing interface" },
+			{ 0.8, "Applying settings" },
+			{ 1, "Ready" },
 		}
 		local stepTime = CONFIG.Loading.Duration / #steps
 		for _, step in ipairs(steps) do
@@ -4054,8 +4054,8 @@ task.spawn(function()
 	local forever, deadline = false, nil
 	local function paintAccess()
 		if not KEY.Enabled then return end
-		subtitle.Text = CONFIG.Version .. "  ·  " .. (forever and "de por vida"
-			or deadline and "te quedan " .. timeText(deadline - os.clock()) or "bloqueado")
+		subtitle.Text = CONFIG.Version .. "  ·  " .. (forever and "lifetime"
+			or deadline and timeText(deadline - os.clock()) .. " left" or "locked")
 	end
 	local function setAccess(access)
 		live.unlocked = access.active == true
@@ -4137,13 +4137,13 @@ task.spawn(function()
 		return item
 	end
 
-	label(panel, 28, 32, "Desbloquea " .. CONFIG.Title, THEME.Bold, 24, CREAM)
+	label(panel, 28, 32, "Unlock " .. CONFIG.Title, THEME.Bold, 24, CREAM)
 	label(panel, 66, 40, KEY.Note, THEME.Font, 14, GREY).Size = UDim2.fromOffset(INNER - 60, 40)
 	local logo = makeLogo(panel, 52)
 	logo.Position = UDim2.fromOffset(KW - M - 52, 28)
 
 	------------------------------------------------------------------
-	-- Dos pestañas: "Tengo la key" y "Conseguir key"
+	-- Dos pestañas: "I have a key" y "Get a key"
 	------------------------------------------------------------------
 	local pagesOf, tabs = {}, {}
 	for i = 1, 2 do
@@ -4167,8 +4167,8 @@ task.spawn(function()
 		tween(page, 0.35, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 176) })
 	end
 	local half = (INNER - 8) / 2
-	tabs[1] = button(panel, M, 118, half, 46, "Tengo la key", LIT, 14, function() if currentPage ~= 1 then showPage(1) end end)
-	tabs[2] = button(panel, M + half + 8, 118, half, 46, "Conseguir key", SMOKE, 14, function() if currentPage ~= 2 then showPage(2) end end)
+	tabs[1] = button(panel, M, 118, half, 46, "I have a key", LIT, 14, function() if currentPage ~= 1 then showPage(1) end end)
+	tabs[2] = button(panel, M + half + 8, 118, half, 46, "Get a key", SMOKE, 14, function() if currentPage ~= 2 then showPage(2) end end)
 	tabs[1].stroke.Thickness = 2
 	tabs[1].text.Modal = true -- libera el ratón en primera persona
 
@@ -4205,12 +4205,12 @@ task.spawn(function()
 	end)
 	local eye = new("TextButton", {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 60, 1, 0),
-		BackgroundTransparency = 1, Text = "Ocultar", Font = THEME.Medium, TextSize = 12, TextColor3 = GREY, Parent = field,
+		BackgroundTransparency = 1, Text = "Hide", Font = THEME.Medium, TextSize = 12, TextColor3 = GREY, Parent = field,
 	})
 	eye.Activated:Connect(function()
 		mask.Visible = not mask.Visible
 		input.TextTransparency = mask.Visible and 1 or 0
-		eye.Text = mask.Visible and "Ver" or "Ocultar"
+		eye.Text = mask.Visible and "Show" or "Hide"
 	end)
 	local status = label(first, 84, 18, "", THEME.Font, 12, GREY)
 	local function say(message, color)
@@ -4281,34 +4281,34 @@ task.spawn(function()
 	------------------------------------------------------------------
 	local submit
 	local MESSAGES = {
-		format = "Formato: GC-XXXX-XXXX-XXXX. No lleva O, 0, I, 1 ni L.",
-		expired = "Esa key ya venció. Busca una nueva.",
+		format = "Format: GC-XXXX-XXXX-XXXX. It never has O, 0, I, 1 or L.",
+		expired = "That key has expired. Look for a new one.",
 	}
 	local function block(seconds)
 		blocked = true
-		say("Demasiados intentos. Espera un momento.", THEME.Warning)
+		say("Too many tries. Wait a moment.", THEME.Warning)
 		for left = seconds, 1, -1 do
-			submit.text.Text = "Espera " .. left .. " s"
+			submit.text.Text = "Wait " .. left .. " s"
 			task.wait(1)
 			if not gui.Parent then return end
 		end
 		blocked = false
-		submit.text.Text = "Desbloquear"
+		submit.text.Text = "Unlock"
 		fieldLook(WHITE, false)
-		say("Ya puedes intentarlo otra vez.")
+		say("You can try again now.")
 	end
 	local function try()
 		if blocked or busy or not shown then return end
 		if string.gsub(input.Text, "%s+", "") == "" then
-			say("Escribe una key primero.")
+			say("Enter a key first.")
 			return
 		end
 		if forever then
-			say("Ya tienes acceso de por vida.")
+			say("You already have lifetime access.")
 			return
 		end
 		busy = true
-		submit.text.Text = "Verificando..."
+		submit.text.Text = "Checking..."
 		local typed = input.Text
 		task.wait(0.8)
 		if not gui.Parent then return end
@@ -4317,13 +4317,13 @@ task.spawn(function()
 		if result.ok then
 			setAccess(result)
 			input.Text = ""
-			submit.text.Text = "Desbloqueado"
+			submit.text.Text = "Unlocked"
 			fieldLook(GREEN, true)
-			say(forever and "Acceso de por vida." or "Key correcta. Te quedan " .. timeText(deadline - os.clock()) .. ".", GREEN)
+			say(forever and "Lifetime access." or "Key accepted. " .. timeText(deadline - os.clock()) .. " left.", GREEN)
 			task.wait(1.4)
 			if not gui.Parent then return end
 			busy = false
-			submit.text.Text = "Desbloquear"
+			submit.text.Text = "Unlock"
 			fieldLook(WHITE, false)
 			setShown(false)
 			task.wait(0.3)
@@ -4332,19 +4332,19 @@ task.spawn(function()
 		end
 
 		busy = false
-		submit.text.Text = "Desbloquear"
+		submit.text.Text = "Unlock"
 		fieldLook(THEME.Danger, true)
 		shake()
 		if result.reason == "blocked" then
 			block(result.wait)
 		elseif result.reason == "invalid" then
-			say("Key incorrecta." .. (result.triesLeft and " Intentos restantes: " .. result.triesLeft .. "." or ""), THEME.Danger)
+			say("Wrong key." .. (result.triesLeft and " Tries left: " .. result.triesLeft .. "." or ""), THEME.Danger)
 		else
 			say(MESSAGES[result.reason], THEME.Warning)
 		end
 	end
-	submit = button(first, M, 114, INNER, 60, "Desbloquear", LIGHT, 16, try)
-	button(first, M, 184, INNER, 52, "Seguir buscando", SMOKE, 15, leave)
+	submit = button(first, M, 114, INNER, 60, "Unlock", LIGHT, 16, try)
+	button(first, M, 184, INNER, 52, "Keep looking", SMOKE, 15, leave)
 	input.Focused:Connect(function() fieldLook(WHITE, true) end)
 	input.FocusLost:Connect(function(enter)
 		fieldLook(WHITE, false)
@@ -4355,7 +4355,7 @@ task.spawn(function()
 	-- Página 2: pistas y rastreo
 	------------------------------------------------------------------
 	local second = pagesOf[2]
-	local hintTitle = label(second, 4, 18, "Pista", THEME.Bold, 13, CREAM)
+	local hintTitle = label(second, 4, 18, "Hint", THEME.Bold, 13, CREAM)
 	local hintBox = new("Frame", {
 		Position = UDim2.fromOffset(M, 28), Size = UDim2.fromOffset(INNER, 74), BackgroundColor3 = Color3.fromRGB(37, 38, 42),
 		BorderSizePixel = 0, Parent = second,
@@ -4365,7 +4365,7 @@ task.spawn(function()
 	local hint = new("TextLabel", {
 		Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -30, 1, 0), BackgroundTransparency = 1, Font = THEME.Medium,
 		TextSize = 14, TextColor3 = CREAM, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "No hay pistas esta vez.", Parent = hintBox,
+		Text = "No hints this time.", Parent = hintBox,
 	})
 	local function showHint(heading, message)
 		hintTitle.Text, hint.Text, hint.TextTransparency = heading, message, 1
@@ -4375,20 +4375,20 @@ task.spawn(function()
 	local function nextHint()
 		if #KEY.Hints == 0 then return end
 		index = index % #KEY.Hints + 1
-		showHint("Pista " .. index .. " de " .. #KEY.Hints, KEY.Hints[index])
+		showHint("Hint " .. index .. " of " .. #KEY.Hints, KEY.Hints[index])
 	end
 	nextHint()
-	button(second, M, 114, INNER, 60, "Otra pista", LIGHT, 16, nextHint)
+	button(second, M, 114, INNER, 60, "Another hint", LIGHT, 16, nextHint)
 
 	if #KEY.Parts == 0 then
-		button(second, M, 184, INNER, 52, "Seguir buscando", SMOKE, 15, leave)
+		button(second, M, 184, INNER, 52, "Keep looking", SMOKE, 15, leave)
 	else
 		-- Dice qué tan cerca estás de la key más cercana
 		local nextScan = 0
-		button(second, M, 184, half, 52, "Rastrear", SMOKE, 15, function()
+		button(second, M, 184, half, 52, "Track", SMOKE, 15, function()
 			local left = math.ceil(nextScan - os.clock())
 			if left > 0 then
-				showHint("Rastreo", "Espera " .. left .. " s para volver a rastrear.")
+				showHint("Tracker", "Wait " .. left .. " s to track again.")
 				return
 			end
 			nextScan = os.clock() + KEY.ScanCooldown
@@ -4400,13 +4400,13 @@ task.spawn(function()
 				if position and root then dist = math.min(dist, (position - root.Position).Magnitude) end
 			end
 			if dist == math.huge then
-				showHint("Rastreo", "Sin señal en esta zona.")
+				showHint("Tracker", "No signal in this area.")
 				return
 			end
-			showHint("Rastreo", dist < 30 and "¡Estás encima!" or dist < 100 and "Caliente, está cerca."
-				or dist < 220 and "Tibio, vas bien." or "Frío, está lejos.")
+			showHint("Tracker", dist < 30 and "You're right on it!" or dist < 100 and "Hot, it's close."
+				or dist < 220 and "Warm, you're getting there." or "Cold, it's far away.")
 		end)
-		button(second, M + half + 8, 184, half, 52, "Seguir buscando", SMOKE, 15, leave)
+		button(second, M + half + 8, 184, half, 52, "Keep looking", SMOKE, 15, leave)
 	end
 
 	------------------------------------------------------------------
@@ -4426,7 +4426,7 @@ task.spawn(function()
 			if hudEdit.on then live.stopHudEdit() end
 			setOpen(false)
 			panic()
-			notify("Tu acceso terminó", "Busca otra key en el mapa.", THEME.Warning, 6)
+			notify("Your access has ended", "Look for another key on the map.", THEME.Warning, 6)
 		else
 			paintAccess()
 		end
@@ -4434,7 +4434,7 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------------
--- MOUSE ANIMADO (Visuales > Mouse)
+-- MOUSE ANIMADO (Visuals > Mouse)
 ----------------------------------------------------------------------
 task.spawn(function()
 	-- En su propia ScreenGui: queda encima del menú y no obliga a repintar lo demás
@@ -4491,7 +4491,7 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------------
--- MOVER EL HUD (Config > Interfaz > Mover HUD)
+-- MOVER EL HUD (Config > Interface > Move HUD)
 ----------------------------------------------------------------------
 do
 	-- Cada pieza guarda su centro como fracción de la pantalla; false = sitio original
@@ -4559,7 +4559,7 @@ do
 	corner(bar, 12)
 	stroke(bar, WHITE).Transparency = 0.8
 	new("TextLabel", {
-		Text = "Arrastra cada pieza a donde quieras", Font = THEME.Medium, TextSize = 13, TextColor3 = THEME.Text2,
+		Text = "Drag each piece wherever you want", Font = THEME.Medium, TextSize = 13, TextColor3 = THEME.Text2,
 		BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 16), Parent = bar,
 	})
 	local function barButton(text, x, callback)
@@ -4586,10 +4586,10 @@ do
 	end
 	live.stopHudEdit = function() setEditing(false) end
 
-	barButton("Restablecer", 12, function()
+	barButton("Reset", 12, function()
 		for key in pairs(hudEdit.pieces) do setSetting(key, false) end
 	end)
-	barButton("Listo", 170, function() setOpen(true) end)
+	barButton("Done", 170, function() setOpen(true) end)
 
 	connect(UserInputService.InputChanged, function(input)
 		if not dragging then return end
@@ -4631,7 +4631,7 @@ connect(UserInputService.InputBegan, function(input, gameProcessed)
 		if kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.Delete then
 			if name ~= "Menu" then KEYBINDS[name] = nil end
 		elseif kc == Enum.KeyCode.Unknown then
-			notify("Tecla no válida", "Roblox no reconoce esa tecla, prueba otra.", THEME.Warning)
+			notify("Invalid key", "Roblox doesn't recognize that key, try another one.", THEME.Warning)
 		elseif kc ~= Enum.KeyCode.Escape then
 			local blocked = false
 			for other, otherKey in pairs(KEYBINDS) do
@@ -4644,7 +4644,7 @@ connect(UserInputService.InputBegan, function(input, gameProcessed)
 				end
 			end
 			if blocked then
-				notify("Tecla en uso", "Esa tecla abre el menú.", THEME.Danger)
+				notify("Key in use", "That key opens the menu.", THEME.Danger)
 			else
 				KEYBINDS[name] = kc
 			end
@@ -4688,10 +4688,10 @@ connect(RunService.Heartbeat, function(dt)
 		updateWatermark(ping)
 		live.spectateStep()
 		if isOpen then
-			footerLeft.Text = string.format("conectado  ·  %d jugadores  ·  %d fps  ·  %d ms",
+			footerLeft.Text = string.format("connected  ·  %d players  ·  %d fps  ·  %d ms",
 				#Players:GetPlayers(), fps, ping)
-			footerRight.Text = "sesión  " .. fmtDuration(os.clock() - stats.joined)
-			if currentTab == "Jugadores" then live.updatePlayersTab(fps, ping) end
+			footerRight.Text = "session  " .. fmtDuration(os.clock() - stats.joined)
+			if currentTab == "Players" then live.updatePlayersTab(fps, ping) end
 		end
 	end
 
@@ -4769,8 +4769,8 @@ APPLY.WatermarkInfo(S.WatermarkInfo)
 for _, fn in ipairs(chipRefreshers) do fn() end
 updateArrayList()
 updateWatermark(0)
-selectTab("Combate")
+selectTab("Combat")
 setOpen(CONFIG.StartOpen)
-logLine("sesión iniciada  ·  @" .. player.Name)
-notify(CONFIG.Title .. " cargado", (UserInputService.KeyboardEnabled and "Pulsa " .. keyText(KEYBINDS.Menu)
-	or "Toca el botón del gato") .. " para " .. (live.unlocked and "abrir el menú." or "poner tu key."))
+logLine("session started  ·  @" .. player.Name)
+notify(CONFIG.Title .. " loaded", (UserInputService.KeyboardEnabled and "Press " .. keyText(KEYBINDS.Menu)
+	or "Tap the cat button") .. " to " .. (live.unlocked and "open the menu." or "enter your key."))
