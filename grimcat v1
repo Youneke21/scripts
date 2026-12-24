@@ -68,7 +68,7 @@ local CONFIG = {
 			{ Key = "GC-YX97-N5HT-KW7A", Start = "2026-12-24", Days = 7 },
 			{ Key = "GC-894P-BX67-2YFX", Start = "2026-12-24", Days = 30 },
 		},
-		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12345678, 87654321 }
+		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12260672281, 87654321 }
 		Friends = {},
 		OwnerFree = false, -- true = el dueño del juego entra sin key; false = también le sale el panel
 		TimeZone = -6, -- a qué hora local empieza el día: -6 = centro de México, 1 = España en invierno
