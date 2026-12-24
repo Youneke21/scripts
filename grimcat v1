@@ -63,10 +63,10 @@ local CONFIG = {
 	Key = {
 		Enabled = true,
 		Keys = {
-			{ Key = "GC-7R4M-K9P2-W8X4", Start = "2026-12-22", Days = 1 },
-			{ Key = "CAMBIA-3DIAS", Start = "2026-12-22", Days = 3 },
-			{ Key = "CAMBIA-7DIAS", Start = "2026-12-22", Days = 7 },
-			{ Key = "CAMBIA-1MES", Start = "2026-12-22", Days = 30 },
+			{ Key = "GC-7R4M-K9P2-W8X4", Start = "2026-12-25", Days = 1 },
+			{ Key = "CAMBIA-3DIAS", Start = "2026-12-28", Days = 3 },
+			{ Key = "CAMBIA-7DIAS", Start = "2026-12-28", Days = 7 },
+			{ Key = "CAMBIA-1MES", Start = "2026-12-28", Days = 30 },
 		},
 		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12345678, 87654321 }
 		Friends = {},
