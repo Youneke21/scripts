@@ -59,14 +59,14 @@ local CONFIG = {
 
 	-- Key para desbloquear el menú. Cada key funciona desde Start (año-mes-día) y dura Days días.
 	-- Mientras no venza, el jugador puede salir, volver y escribirla otra vez.
-	-- Las que empiezan con CAMBIA se ignoran.
+	-- Formato: GC-XXXX-XXXX-XXXX, sin O, 0, I, 1 ni L para que no se confundan.
 	Key = {
 		Enabled = true,
 		Keys = {
-			{ Key = "GC-7R4M-K9P2-W8X4", Start = "2026-12-28", Days = 1 },
-			{ Key = "CAMBIA-3DIAS", Start = "2026-12-22", Days = 3 },
-			{ Key = "CAMBIA-7DIAS", Start = "2026-12-22", Days = 7 },
-			{ Key = "CAMBIA-1MES", Start = "2026-12-22", Days = 30 },
+			{ Key = "GC-ZWMP-SYNP-W6YC", Start = "2026-12-24", Days = 1 },
+			{ Key = "GC-DKNQ-UAH5-YZXV", Start = "2026-12-24", Days = 3 },
+			{ Key = "GC-YX97-N5HT-KW7A", Start = "2026-12-24", Days = 7 },
+			{ Key = "GC-894P-BX67-2YFX", Start = "2026-12-24", Days = 30 },
 		},
 		-- Acceso de toda la vida sin escribir key: UserId de tus amigos. Ej: { 12345678, 87654321 }
 		Friends = {},
@@ -4005,10 +4005,11 @@ task.spawn(function()
 	end
 
 	-- [KEYS]
-	-- No distingue mayúsculas ni espacios
+	-- No distingue mayúsculas, espacios ni guiones
 	local function clean(text)
-		return string.upper((string.gsub(text, "%s+", "")))
+		return string.upper((string.gsub(text, "[%s%-]+", "")))
 	end
+	local FORMAT = "^GC" .. string.rep("[2-9A-HJKMNP-Z]", 12) .. "$"
 	-- Hora del servidor: cambiar el reloj de la PC no alarga la key
 	local function now()
 		return workspace:GetServerTimeNow()
@@ -4017,11 +4018,11 @@ task.spawn(function()
 	for _, info in ipairs(KEY.Enabled and KEY.Keys or {}) do
 		local id = clean(info.Key)
 		local y, m, d = string.match(info.Start or "", "^(%d+)-(%d+)-(%d+)$")
-		if string.sub(id, 1, 6) == "CAMBIA" then
-			warn("[GrimCat] Key de ejemplo sin cambiar, se ignora: " .. info.Key)
+		if not string.match(id, FORMAT) then
+			warn("[GrimCat] Key sin el formato GC-XXXX-XXXX-XXXX (o con O, 0, I, 1, L), se ignora: " .. info.Key)
 		elseif not y or type(info.Days) ~= "number" then
 			warn("[GrimCat] Key mal escrita (revisa Start y Days), se ignora: " .. info.Key)
-		elseif id ~= "" then
+		else
 			local start = DateTime.fromUniversalTime(tonumber(y), tonumber(m), tonumber(d)).UnixTimestamp
 				- KEY.TimeZone * 3600
 			keys[id] = { from = start, till = start + info.Days * 86400 }
@@ -4029,6 +4030,8 @@ task.spawn(function()
 	end
 	local fails = 0
 	local function redeem(text)
+		-- Un error de formato no gasta intentos
+		if not string.match(clean(text), FORMAT) then return { ok = false, reason = "format" } end
 		local info, time = keys[clean(text)], now()
 		if info and time >= info.till then return { ok = false, reason = "expired" } end
 		if info and time >= info.from then
@@ -4188,7 +4191,7 @@ task.spawn(function()
 	haloStroke.Transparency = 1
 	local input = new("TextBox", {
 		Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -90, 1, 0), BackgroundTransparency = 1, Font = THEME.Medium,
-		TextSize = 14, TextColor3 = CREAM, Text = "", PlaceholderText = "Escribe tu key",
+		TextSize = 14, TextColor3 = CREAM, Text = "", PlaceholderText = "GC-XXXX-XXXX-XXXX",
 		PlaceholderColor3 = Color3.fromRGB(118, 120, 126), TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false, ClipsDescendants = true, Parent = field,
 	})
@@ -4278,6 +4281,7 @@ task.spawn(function()
 	------------------------------------------------------------------
 	local submit
 	local MESSAGES = {
+		format = "Formato: GC-XXXX-XXXX-XXXX. No lleva O, 0, I, 1 ni L.",
 		expired = "Esa key ya venció. Busca una nueva.",
 	}
 	local function block(seconds)
@@ -4460,7 +4464,14 @@ task.spawn(function()
 
 	local spin, nextColor = 0, 0
 	connect(RunService.RenderStepped, function(dt)
-		local on = S.MouseFx and UserInputService.MouseEnabled
+		-- Turno: si otro script ya dibuja sus palitos (_G.MouseFxOwner), este espera
+		local owner = _G.MouseFxOwner
+		if S.MouseFx and (not owner or not owner.Parent) then
+			_G.MouseFxOwner = layer
+		elseif not S.MouseFx and owner == layer then
+			_G.MouseFxOwner = nil
+		end
+		local on = _G.MouseFxOwner == layer and UserInputService.MouseEnabled
 		if layer.Enabled ~= on then layer.Enabled = on end
 		if not on then return end
 		local mouse, now = UserInputService:GetMouseLocation(), os.clock()
