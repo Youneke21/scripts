@@ -82,7 +82,7 @@ local OUTFITS = {
 	{ "RED ARMOR", 14471978948, 76373099346708 },
 }
 
-local VELOCIDAD_NOMBRE = 0.04 -- segundos entre cada cambio de letras del nombre
+local VELOCIDAD_NOMBRE = 0 -- segundos entre cambios del nombre; 0 = en cada fotograma (lo mas rapido)
 -- GUIs donde el nombre nunca se toca. Pon el nombre del ScreenGui: { ["MiCursor"] = true }
 local GUIS_INTACTAS = {}
 local VELOCIDAD_RGB = 0.25 -- vueltas al arcoiris por segundo del color del nombre
@@ -1612,7 +1612,8 @@ local ocultarNombre -- ocultarNombre(true) lo activa, ocultarNombre(false) lo qu
 do
 	local StarterGui = game:GetService("StarterGui")
 	-- Sin "<", ">" ni "&" para no romper los textos con RichText
-	local LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghkmnopqrsuvwxyz0123456789#$%@?!*+=/"
+	-- Casi todo son palos: al cambiar tan rapido se funden y parecen rayas
+	local LETRAS = "|||///\\\\\\Il1!iHNMW#%=+[]"
 	local MAX_STATS = 4
 
 	local encendido = false
