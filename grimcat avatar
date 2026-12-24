@@ -56,13 +56,16 @@ local TENUE = Color3.fromRGB(140, 140, 140)
 local ROJO = Color3.fromRGB(255, 80, 80)
 local FUENTE = Enum.Font.Ubuntu
 local FUENTE_NORMAL = Enum.Font.Ubuntu
-local EMBLEMA = "rbxthumb://type=Asset&id=74891470&w=420&h=420" -- dibujo gris del fondo
+-- Logo del fondo. Vacio = se dibuja con codigo (ver LOGO DEL FONDO). Si subes
+-- la imagen a Roblox, pon aqui "rbxassetid://TU_ID" y se vera mas nitida.
+local LOGO_IMAGEN = ""
+local LOGO_TRANSPARENCIA = 0.3 -- 0 = solido, 1 = invisible
 
 -- Articulos reales del catalogo: { id, tipo, nombre }
 local CUERNOS = {
-	{ 74891470, 8, "FROZEN HORNS (HIELO)" },
-	{ 215718515, 8, "FIERY HORNS (FUEGO)" },
-	{ 1744060292, 8, "POISONED HORNS (TOXICO)" },
+	{ 74891470, 8, "FROZEN HORNS (ICE)" },
+	{ 215718515, 8, "FIERY HORNS (FIRE)" },
+	{ 1744060292, 8, "POISONED HORNS (TOXIC)" },
 }
 local ALAS = { 126750290878491, 44, "BLACK & WHITE WINGS" }
 -- Tamano de las alas: ancho, alto y fondo (1 = tamano original)
@@ -87,20 +90,20 @@ local VELOCIDAD_RGB = 0.25 -- vueltas al arcoiris por segundo del color del nomb
 -- Cada efecto se guarda como atributo del jugador
 local EFECTOS = {
 	{ "FX_Holo", "HOLO" },
-	{ "FX_Portal", "PORTAL EN LOS PIES" },
+	{ "FX_Portal", "FEET PORTAL" },
 	{ "FX_Estrella", "STAR HEAD" },
 	{ "FX_Pierna", "LEFT LEG EFFECT" },
-	{ "FX_Nombre", "OCULTAR NOMBRE" },
+	{ "FX_Nombre", "HIDE NAME" },
 }
 local ATRIBUTO_COLOR = "FX_Color"
 local COLORES = {
 	{ "Aqua", Color3.fromRGB(70, 255, 215) },
-	{ "Azul", Color3.fromRGB(40, 150, 255) },
-	{ "Morado", Color3.fromRGB(180, 80, 255) },
-	{ "Rojo", Color3.fromRGB(255, 50, 50) },
-	{ "Naranja", Color3.fromRGB(255, 140, 30) },
-	{ "Verde", Color3.fromRGB(110, 255, 60) },
-	{ "Blanco", Color3.fromRGB(235, 245, 255) },
+	{ "Blue", Color3.fromRGB(40, 150, 255) },
+	{ "Purple", Color3.fromRGB(180, 80, 255) },
+	{ "Red", Color3.fromRGB(255, 50, 50) },
+	{ "Orange", Color3.fromRGB(255, 140, 30) },
+	{ "Green", Color3.fromRGB(110, 255, 60) },
+	{ "White", Color3.fromRGB(235, 245, 255) },
 }
 local COLOR_POR_NOMBRE = {}
 for _, c in ipairs(COLORES) do
@@ -109,23 +112,23 @@ end
 
 local TA = Enum.AvatarAssetType
 local CATEGORIAS = {
-	{ "TODO", { TA.Shirt, TA.Pants, TA.TShirt, TA.Hat, TA.HairAccessory, TA.FaceAccessory,
+	{ "ALL", { TA.Shirt, TA.Pants, TA.TShirt, TA.Hat, TA.HairAccessory, TA.FaceAccessory,
 		TA.NeckAccessory, TA.ShoulderAccessory, TA.FrontAccessory, TA.BackAccessory,
 		TA.WaistAccessory, TA.JacketAccessory, TA.SweaterAccessory, TA.ShirtAccessory,
 		TA.TShirtAccessory, TA.PantsAccessory, TA.ShortsAccessory, TA.DressSkirtAccessory } },
-	{ "CAMISAS", { TA.Shirt } },
-	{ "PANTALONES", { TA.Pants } },
+	{ "SHIRTS", { TA.Shirt } },
+	{ "PANTS", { TA.Pants } },
 	{ "T-SHIRTS", { TA.TShirt } },
-	{ "ROPA 3D", { TA.JacketAccessory, TA.SweaterAccessory, TA.ShirtAccessory, TA.TShirtAccessory,
+	{ "3D CLOTHING", { TA.JacketAccessory, TA.SweaterAccessory, TA.ShirtAccessory, TA.TShirtAccessory,
 		TA.PantsAccessory, TA.ShortsAccessory, TA.DressSkirtAccessory } },
-	{ "PELO", { TA.HairAccessory } },
-	{ "GORROS", { TA.Hat } },
-	{ "CARA", { TA.FaceAccessory } },
-	{ "CUELLO", { TA.NeckAccessory } },
-	{ "HOMBROS", { TA.ShoulderAccessory } },
-	{ "FRENTE", { TA.FrontAccessory } },
-	{ "ESPALDA", { TA.BackAccessory } },
-	{ "CINTURA", { TA.WaistAccessory } },
+	{ "HAIR", { TA.HairAccessory } },
+	{ "HATS", { TA.Hat } },
+	{ "FACE", { TA.FaceAccessory } },
+	{ "NECK", { TA.NeckAccessory } },
+	{ "SHOULDERS", { TA.ShoulderAccessory } },
+	{ "FRONT", { TA.FrontAccessory } },
+	{ "BACK", { TA.BackAccessory } },
+	{ "WAIST", { TA.WaistAccessory } },
 }
 
 ---------------------------------------------------------------------
@@ -312,18 +315,100 @@ for i = 1, 6 do
 	}, brillo)
 end
 
--- Emblema gris al fondo del panel
-crear("ImageLabel", {
-	Name = "Emblema",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.58),
-	Size = UDim2.fromOffset(300, 300),
-	BackgroundTransparency = 1,
-	Image = EMBLEMA,
-	ImageColor3 = Color3.fromRGB(150, 150, 150),
-	ImageTransparency = 0.78,
-	ZIndex = 0,
-}, cuerpo)
+-- LOGO DEL FONDO: Grimcat, hecho de rectangulos de interfaz (no son partes)
+if LOGO_IMAGEN ~= "" then
+	crear("ImageLabel", {
+		Name = "Logo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.58),
+		Size = UDim2.fromOffset(300, 300),
+		BackgroundTransparency = 1,
+		Image = LOGO_IMAGEN,
+		ImageTransparency = LOGO_TRANSPARENCIA,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 0,
+	}, cuerpo)
+else
+	local LADO = 150 -- casillas por lado
+	local PIEZAS = {
+		-- Cada 8 cifras son un rectangulo: x, y, ancho y alto en hexadecimal
+		{ Color3.fromRGB(97, 102, 108), {
+			"2501010a240201012602040d2a0303042d04030530050305330602062b07020135070306380802073a090207310a0201",
+			"3c0a0208590a02033e0b03095b0b0204410c010b5d0c0204360d0201420d020b5a0d01025f0d02042a0e0109440e020c",
+			"610e01041e0f0408270f0302390f0101460f020b4d0f03015c0f0101620f020419100507221001083b1001014810020b",
+			"4e1006015e1001016410010415110406281102022b1101074a11010a4f11090165110203121203053d1201014b120209",
+			"50120c01671201040f130304291301024d13020851130e01681301030c140303231401042c1401053f1402014f14011b",
+			"5214101b661401016914022709150303401501015015021a621502206b150127071602022d160105641603206c160127",
+			"041703010c17020124170101671702226d170127021804012e180104431801016e1801276f1901272f1a0103701a0127",
+			"3c1b01024e1b012b711b0127301c01023d1c03014d1c0129721c0126231d04113e1d0601471d0622731d0226211e0211",
+			"271e01103f1e0801751e01141f1f0210281f010f401f071d761f01141d20020f2920010e3f200127772002151c21010f",
+			"2a21010c3c210324792101171a22020e2b22020b3a2202227a2201171823020e2d23010a382302157b2301181724010d",
+			"2e240202362402157c2401191625010c342502147d25011a1426020c2e260117322602147e26011f1327010b30270214",
+			"7f27011e1228010b2f2801158028011e1129010a81290135102a010a822a01340f2b0109832b01330e2c0108842c0133",
+			"0d2d01080c2e0107852e01310b2f01071d2f01012c2f020f532f0f01862f01310a3001064f30011757300b0187300130",
+			"093101062b310111503101175a3108012a320112513201165e3204018832011408330104293301145233011660330201",
+			"893301110734010328340125533401167534010e063501032735012454350115783501018a3501085536011565360201",
+			"7636010c8b36010905370102263701215637011566370101043801012538010b573801148c3801091b39010234390101",
+			"3939010b68390101773901088d39010f193a0202243a010a323a0101383a010a583a0112183b0104303b01015d3b0101",
+			"6a3b0101783b01058e3b010c163c0205193c0102233c0109373c0107403c040b453c0201593c01108f3c010a153d0108",
+			"363d0106463d0101663d0101133e0209223e01072c3e0101443e010e5a3e010e673e0101903e0106123f010d353f0104",
+			"483f05015b3f010d1140011d2140010634400103494004017d400104914001030f410216164101024a4103015c410101",
+			"0e4201124542010a4b420201664201016a4201017c4201020d43010d4c4301015c4302090c440108204401033b440101",
+			"5e4404088c4401040b450103254501133e4501014645010762450407664603067a460502134701021f4701012e470102",
+			"4147030547470105694703067f4702062c480202404801046c4801067c48030188480119194901022449010e2a490204",
+			"3e490203484901036d490105754902017d49020189490118184a0107294a01072c4a01013c4a0202494a01026e4a0105",
+			"764a04017e4a01018a4a0118164b021e3a4b02014a4b01016f4b0110774b0501154c011a3a4c0101674c0201704c0210",
+			"784c05018b4c0116144d01172a4d01026b4d0101724d0211794d0602804d01118c4d0116134e0114744e02217f4e0110",
+			"8d4e0115124f0110234f0107764f01217a4f050266500902775001208e500113655101017851011f7b51040229520108",
+			"675208017952011e8f5201112a5301074f530106685307017a5301057c5303082b540107505405036254010469540601",
+			"7b5401069054010f2c5501074d5502045555020261550102635502046a5505012d5601074b5602045756020265560105",
+			"6b5604019156010d105701032e57010749570204505704015657010159570201665701056c5703012f58010748580105",
+			"675802056d5802011859011430590107415902014759010564590101695901056e5901019259010a315a0107415a0134",
+			"455a02044b5a01016a5a0205325b0107405b0133445b0106495b01016c5b01067a5b01157d5b0201935b0108435c0106",
+			"6d5c0206715c01017e5c0102335d01073f5d0131625d02016f5d0107345e0107425e0106455e0101635e0202705e0107",
+			"735e0101945e01053e5f012e5c5f0106655f01046b5f0101715f02077b5f01111960010f1f600201356001075d600105",
+			"64600101666002047360010f1e610203366101085e610104686102067c61010f956101015f6201036a6201086e620101",
+			"1d63011437630109606301016b6302087d63010d1a64010d1c6401111e6401064b640301676401026d6401097e64010c",
+			"1b65010e386501094c6503016e6502087f65020b8265020b4d66031370660108726601098166010a3967010b50670111",
+			"696701017167010884670108516801105668011793680102176901025769011665690107926901043a6a010c526a010d",
+			"666a0105906a02053d6b0122586b010c676b01046c6b01018f6b01063b6c01128d6c02061e6d010c466d010c556d0112",
+			"686d01026f6d01018b6d02074c6e010b596e0103896e02061f6f010c476f0103536f0107756f0101886f0104906f0101",
+			"3c70011c2071010c2e7102015471010e2b7204016e7203098d7201012173010c2a7304014b7301037173050228740502",
+			"79740c028a7401012275010c277501164775010571750402857501052676011328760401487601036d76010779760201",
+			"7d76030181760406867602022377010c2577011028770302717703012478010d71780201867801012879020358790106",
+			"6c79010471790101427a0115517a01034f7b02046e7b0201807b0104287c01044d7c02066b7c0102817c03014b7d0207",
+			"597d01027f7d0102817d0101487e03044f7f0102627f0202608002044381010e5d81030562810102498202014d820101",
+			"528202034483010c518301015483040258840302608401014585010a578501013a860205468602095d86020139870103",
+			"48870309378802014b880b073889010156890307288a0102598a02053b8b01015b8b02025b8d01014b8f01014d8f0902",
+			"569001014c9109014a9209014993070148940301",
+		} },
+		{ Color3.fromRGB(255, 0, 0), {
+			"5c3702025e3802055d39010260390207623a0107633b0107643c01065f3d0102653d0105663e0104673f020461400101",
+			"694001036a410101",
+		} },
+	}
+	local logo = crear("Frame", {
+		Name = "Logo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.58),
+		Size = UDim2.fromOffset(300, 300),
+		BackgroundTransparency = 1,
+		ZIndex = 0,
+	}, cuerpo)
+	for _, grupo in ipairs(PIEZAS) do
+		-- Color ya mezclado con el fondo: solido, para que el solape no se note
+		local color = grupo[1]:Lerp(FONDO, LOGO_TRANSPARENCIA)
+		for x, y, ancho, alto in string.gmatch(table.concat(grupo[2]), "(%x%x)(%x%x)(%x%x)(%x%x)") do
+			crear("Frame", {
+				Position = UDim2.fromScale(tonumber(x, 16) / LADO, tonumber(y, 16) / LADO),
+				-- Se solapan un poco para que no se vean rayas entre ellos
+				Size = UDim2.fromScale((tonumber(ancho, 16) + 0.4) / LADO, (tonumber(alto, 16) + 0.4) / LADO),
+				BackgroundColor3 = color,
+				BorderSizePixel = 0,
+			}, logo)
+		end
+	end
+end
 
 -- En pantallas chicas la ventana se hace mas baja y estrecha manteniendo el
 -- tamano de la letra; solo se escala si ni asi cabe.
@@ -590,9 +675,9 @@ end
 local paginaMain = crearPagina("Main", 1, "columnas")
 local paginaVisual = crearPagina("Visual", 2, "columnas")
 local paginaEmotes = crearPagina("Emotes", 3, "columnas")
-local paginaGraficos = crearPagina("Graficos", 4, "columnas")
-local paginaCatalogo = crearPagina("Catalogo", 5)
-local paginaPuesto = crearPagina("Puesto", 6, "lista")
+local paginaGraficos = crearPagina("Graphics", 4, "columnas")
+local paginaCatalogo = crearPagina("Catalog", 5)
+local paginaPuesto = crearPagina("Equipped", 6, "lista")
 
 local ordenFila = 0
 local function siguiente()
@@ -600,7 +685,7 @@ local function siguiente()
 	return ordenFila
 end
 
--- "PORTAL EN LOS PIES" -> "Portal En Los Pies"
+-- "FEET PORTAL" -> "Portal En Los Pies"
 local function bonito(texto)
 	return (string.gsub(string.lower(texto), "(%a)(%w*)", function(primera, resto)
 		return string.upper(primera) .. resto
@@ -1196,13 +1281,13 @@ local EMOTES = {
 			piernaD = giro(0, 0, 10 + 5 * m), piernaI = giro(0, 0, -10 + 5 * m),
 		}
 	end },
-	{ "SALUDAR", function(t)
+	{ "WAVE", function(t)
 		return {
 			brazoD = giro(0, 0, 150 + math.sin(t * 10) * 22),
 			cuello = giro(0, 0, math.sin(t * 5) * 6),
 		}
 	end },
-	{ "FIESTA", function(t)
+	{ "PARTY", function(t)
 		local salto = math.abs(math.sin(t * 6))
 		return {
 			raiz = CFrame.new(0, salto * 0.9, 0),
@@ -1211,7 +1296,7 @@ local EMOTES = {
 			piernaD = giro(0, 0, salto * 18), piernaI = giro(0, 0, -salto * 18),
 		}
 	end },
-	{ "GIRO", function(t)
+	{ "SPIN", function(t)
 		return {
 			raiz = giro(0, t * 400 % 360, 0),
 			brazoD = giro(0, 0, 85), brazoI = giro(0, 0, -85),
@@ -1226,7 +1311,7 @@ local EMOTES = {
 			cuello = giro(8, 0, vaiven * 14),
 		}
 	end },
-	{ "LEVITAR", function(t)
+	{ "LEVITATE", function(t)
 		local aire = math.sin(t * 1.8)
 		return {
 			raiz = CFrame.new(0, 2.2 + aire * 0.35, 0) * giro(6, 0, 0),
@@ -1306,7 +1391,7 @@ local function hacerEmote(nombre, pose)
 
 	local emote = { nombre = nombre, conexiones = {}, articulaciones = buscarArticulaciones(personajeVisible()) }
 	if #emote.articulaciones == 0 then
-		avisar("Emote", "Este personaje no se puede animar", true)
+		avisar("Emote", "This character can't be animated", true)
 		return
 	end
 	emoteActivo = emote
@@ -1384,7 +1469,7 @@ local function ponerCuerpoR6(modelo, personaje, humanoide)
 	local raiz = modelo:FindFirstChild("HumanoidRootPart")
 	local humanoideR6 = modelo:FindFirstChildOfClass("Humanoid")
 	if not raizReal or not raiz or not humanoideR6 then
-		error("no se pudo crear el cuerpo R6", 0)
+		error("could not create the R6 body", 0)
 	end
 
 	-- Es un muneco: ni choca, ni camina solo, ni ensena nombre o vida
@@ -2104,7 +2189,7 @@ local function aplicarRopa()
 			if not ok then
 				avisar("Error", tostring(resultado), true)
 			elseif resultado then
-				avisar("Listo", "Avatar actualizado (solo lo ves tu)")
+				avisar("Done", "Avatar updated (only you can see it)")
 			end
 			task.wait(0.3)
 		end
@@ -2140,7 +2225,7 @@ local function ponerPrenda(id)
 		return
 	end
 	if estaPuesta(id) then
-		avisar("Ya la llevas", "Esa prenda ya esta puesta")
+		avisar("Already on", "You are already wearing that item")
 		return
 	end
 	cargandoPrenda[id] = true
@@ -2148,12 +2233,12 @@ local function ponerPrenda(id)
 	cargandoPrenda[id] = nil
 
 	if not info then
-		avisar("Error", "Ese ID no existe o Roblox no respondio", true)
+		avisar("Error", "That ID doesn't exist or Roblox didn't respond", true)
 		return
 	end
 	local tipo = info.AssetTypeId
 	if not (CLASICAS[tipo] or RIGIDAS[tipo] or CAPAS[tipo] or CUERPO_IDS[id]) then
-		avisar("Error", tostring(info.Name) .. " no es ropa ni accesorio", true)
+		avisar("Error", tostring(info.Name) .. " is not clothing or an accessory", true)
 		return
 	end
 
@@ -2166,12 +2251,12 @@ local function ponerPrenda(id)
 		end
 	end
 	if #puestas >= MAX_PRENDAS then
-		avisar("Error", "Maximo " .. MAX_PRENDAS .. " prendas. Quita alguna en Puesto", true)
+		avisar("Error", "Maximum " .. MAX_PRENDAS .. " items. Remove one in Equipped", true)
 		return
 	end
 
 	table.insert(puestas, { id = id, tipo = tipo, nombre = tostring(info.Name) })
-	avisar("Equipado", tostring(info.Name))
+	avisar("Equipped", tostring(info.Name))
 	aplicarRopa()
 end
 
@@ -2179,7 +2264,7 @@ local function alternarR6()
 	local personaje = jugador.Character
 	local humanoide = personaje and personaje:FindFirstChildOfClass("Humanoid")
 	if not modoR6 and humanoide and humanoide.RigType == Enum.HumanoidRigType.R6 then
-		avisar("Avatar R6", "Tu avatar ya es R6 en este juego")
+		avisar("R6 Avatar", "Your avatar is already R6 in this game")
 		return
 	end
 	modoR6 = not modoR6
@@ -2205,7 +2290,7 @@ local function meterEnLista(articulo)
 		return true
 	end
 	if #puestas >= MAX_PRENDAS then
-		avisar("Error", "Maximo " .. MAX_PRENDAS .. " prendas. Quita alguna en Puesto", true)
+		avisar("Error", "Maximum " .. MAX_PRENDAS .. " items. Remove one in Equipped", true)
 		return false
 	end
 	table.insert(puestas, { id = articulo[1], tipo = articulo[2], nombre = articulo[3] })
@@ -2232,7 +2317,7 @@ local function alternarArticulo(articulo)
 		end
 	end
 	if meterEnLista(articulo) then
-		avisar("Equipado", articulo[3])
+		avisar("Equipped", articulo[3])
 		aplicarRopa()
 	end
 end
@@ -2250,9 +2335,9 @@ local function alternarOutfit(outfit)
 		end
 	end
 	if not quitar
-		and meterEnLista({ outfit[2], 11, outfit[1] .. " (camisa)" })
-		and meterEnLista({ outfit[3], 12, outfit[1] .. " (pantalon)" }) then
-		avisar("Equipado", outfit[1])
+		and meterEnLista({ outfit[2], 11, outfit[1] .. " (shirt)" })
+		and meterEnLista({ outfit[3], 12, outfit[1] .. " (pants)" }) then
+		avisar("Equipped", outfit[1])
 	end
 	aplicarRopa()
 end
@@ -2267,13 +2352,14 @@ local function aplicarTodo()
 	end
 	meterEnLista(ALAS)
 	meterEnLista(KORBLOX)
+	meterEnLista(HEADLESS)
 	for _, efecto in ipairs(EFECTOS) do
 		-- La estrella taparia la llama que ya traen los cuernos
 		if efecto[1] ~= "FX_Estrella" then
 			ponerAtributo(efecto[1], true)
 		end
 	end
-	avisar("Visuals", "Todos los efectos aplicados!")
+	avisar("Visuals", "All effects applied!")
 	aplicarRopa()
 end
 
@@ -2301,7 +2387,7 @@ do
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		Font = FUENTE_NORMAL,
-		PlaceholderText = "buscar en el catalogo...",
+		PlaceholderText = "search the catalog...",
 		PlaceholderColor3 = TENUE,
 		Text = "",
 		TextColor3 = TEXTO,
@@ -2309,7 +2395,7 @@ do
 	}, paginaCatalogo)
 	borde(cajaBuscar)
 
-	local botonBuscar = crearBoton("BUSCAR", {
+	local botonBuscar = crearBoton("SEARCH", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -7, 0, 1),
 		Size = UDim2.fromOffset(84, 28),
@@ -2350,7 +2436,7 @@ do
 	}, rejilla)
 	crear("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) }, rejilla)
 
-	local botonMas = crearBoton("CARGAR MAS", {
+	local botonMas = crearBoton("LOAD MORE", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 1, 1, 0),
 		Size = UDim2.new(1, -8, 0, 26),
@@ -2367,7 +2453,7 @@ do
 	local function marcarTarjetas()
 		for id, tarjeta in pairs(tarjetas) do
 			local puesta = estaPuesta(id) ~= nil
-			tarjeta.estado.Text = puesta and "PUESTO" or tarjeta.precio
+			tarjeta.estado.Text = puesta and "EQUIPPED" or tarjeta.precio
 			tarjeta.estado.TextColor3 = puesta and ACENTO or TENUE
 		end
 	end
@@ -2376,11 +2462,11 @@ do
 	local function textoPrecio(item)
 		local precio = item.LowestPrice or item.Price
 		if precio == 0 then
-			return "GRATIS"
+			return "FREE"
 		elseif precio then
 			return "R$ " .. tostring(precio)
 		end
-		return "NO EN VENTA"
+		return "OFF SALE"
 	end
 
 	local function crearTarjeta(item, orden)
@@ -2461,12 +2547,12 @@ do
 			return
 		end
 		if not ok then
-			avisar("Error de busqueda", tostring(resultado), true)
+			avisar("Search error", tostring(resultado), true)
 			return
 		end
 		paginasCatalogo = resultado
 		if mostrarPaginaActual() == 0 then
-			avisar("Catalogo", "Sin resultados")
+			avisar("Catalog", "No results")
 		end
 	end
 
@@ -2518,7 +2604,7 @@ do
 	end
 	marcarCategoria()
 
-	alAbrirPagina["Catalogo"] = function()
+	alAbrirPagina["Catalog"] = function()
 		if not yaBusco then
 			task.spawn(buscar)
 		end
@@ -2533,7 +2619,7 @@ for _, efecto in ipairs(EFECTOS) do
 	crearFila(efecto[2], paginaVisual, function()
 		local activar = not jugador:GetAttribute(efecto[1])
 		ponerAtributo(efecto[1], activar or nil)
-		avisar(activar and "Efecto creado" or "Efecto quitado", efecto[2])
+		avisar(activar and "Effect enabled" or "Effect disabled", efecto[2])
 	end, function()
 		return jugador:GetAttribute(efecto[1])
 	end)
@@ -2600,17 +2686,17 @@ crearFila("APPLY ALL VISUALS", paginaVisual, aplicarTodo)
 filaArticulo(ALAS)
 filaArticulo(KORBLOX)
 filaArticulo(HEADLESS)
-crearFila("QUITAR VISUALES", paginaVisual, quitarVisuales)
+crearFila("REMOVE VISUALS", paginaVisual, quitarVisuales)
 
 ---------------------------------------------------------------------
 -- PAGINA: EMOTES
 ---------------------------------------------------------------------
-crearSeccion("CUERPO", paginaEmotes)
-crearFila("AVATAR R6 (SOLO VISUAL)", paginaEmotes, alternarR6, function()
+crearSeccion("BODY", paginaEmotes)
+crearFila("R6 AVATAR (VISUAL ONLY)", paginaEmotes, alternarR6, function()
 	return modoR6
 end)
 
-crearSeccion("EMOTES (SE PARAN AL CAMINAR)", paginaEmotes)
+crearSeccion("EMOTES (STOP ON MOVE)", paginaEmotes)
 for _, emote in ipairs(EMOTES) do
 	crearFila(emote[1], paginaEmotes, function()
 		hacerEmote(emote[1], emote[2])
@@ -2618,7 +2704,7 @@ for _, emote in ipairs(EMOTES) do
 		return emoteActivo ~= nil and emoteActivo.nombre == emote[1]
 	end)
 end
-crearFila("PARAR EMOTE", paginaEmotes, pararEmote)
+crearFila("STOP EMOTE", paginaEmotes, pararEmote)
 
 ---------------------------------------------------------------------
 -- GRAFICOS (solo cambia como se ve lo que ya existe; no crea partes)
@@ -2627,22 +2713,22 @@ local graficos = {} -- lo que usan los botones y limpiarTodo
 do
 	local OSCURIDAD = 0.65 -- 0 = igual que siempre, 1 = todo negro
 	local SHADERS = {
-		{ "REALISTA", {
+		{ "REALISTIC", {
 			ColorCorrectionEffect = { Brightness = 0.02, Contrast = 0.15, Saturation = 0.12, TintColor = Color3.fromRGB(255, 250, 242) },
 			BloomEffect = { Intensity = 0.5, Size = 24, Threshold = 1.6 },
 			SunRaysEffect = { Intensity = 0.08, Spread = 0.6 },
 			DepthOfFieldEffect = { FarIntensity = 0.12, FocusDistance = 60, InFocusRadius = 60, NearIntensity = 0 },
 		} },
-		{ "ATARDECER", {
+		{ "SUNSET", {
 			ColorCorrectionEffect = { Brightness = 0, Contrast = 0.12, Saturation = 0.2, TintColor = Color3.fromRGB(255, 214, 178) },
 			BloomEffect = { Intensity = 0.7, Size = 30, Threshold = 1.4 },
 			SunRaysEffect = { Intensity = 0.18, Spread = 0.8 },
 		} },
-		{ "NOCHE", {
+		{ "NIGHT", {
 			ColorCorrectionEffect = { Brightness = -0.08, Contrast = 0.2, Saturation = -0.1, TintColor = Color3.fromRGB(150, 170, 230) },
 			BloomEffect = { Intensity = 0.8, Size = 28, Threshold = 1.2 },
 		} },
-		{ "ROJO OSCURO", {
+		{ "DARK RED", {
 			ColorCorrectionEffect = { Brightness = -0.05, Contrast = 0.3, Saturation = -0.15, TintColor = Color3.fromRGB(255, 165, 165) },
 			BloomEffect = { Intensity = 0.8, Size = 28, Threshold = 1.3 },
 		} },
@@ -2896,24 +2982,24 @@ do
 		end)
 	end
 
-	crearSeccion("MAPA", paginaGraficos)
-	crearFila("TEXTURAS OSCURAS", paginaGraficos, function()
+	crearSeccion("MAP", paginaGraficos)
+	crearFila("DARK TEXTURES", paginaGraficos, function()
 		graficos.ponerOscuro(not oscuro.activo)
 	end, function()
 		return oscuro.activo == true
 	end)
-	crearFila("REDUCIR LAG", paginaGraficos, function()
+	crearFila("REDUCE LAG", paginaGraficos, function()
 		graficos.ponerLag(not lag.activo)
 	end, function()
 		return lag.activo == true
 	end)
-	crearFila("QUITAR GRAFICOS", paginaGraficos, graficos.quitar)
+	crearFila("RESET GRAPHICS", paginaGraficos, graficos.quitar)
 end
 
 ---------------------------------------------------------------------
 -- PAGINA: MAIN
 ---------------------------------------------------------------------
-crearSeccion("ROPA POR ID", paginaMain)
+crearSeccion("CLOTHING BY ID", paginaMain)
 local cajaId = crear("TextBox", {
 	Size = UDim2.new(1, 0, 0, 26),
 	BackgroundColor3 = FONDO_FILA,
@@ -2921,7 +3007,7 @@ local cajaId = crear("TextBox", {
 	ClearTextOnFocus = false,
 	ClipsDescendants = true,
 	Font = FUENTE_NORMAL,
-	PlaceholderText = "ID o enlace del catalogo",
+	PlaceholderText = "Catalog ID or link",
 	PlaceholderColor3 = TENUE,
 	Text = "",
 	TextColor3 = TEXTO,
@@ -2933,18 +3019,18 @@ borde(cajaId)
 local function ejecutarId()
 	local texto = cajaId.Text
 	if string.find(texto, "/bundles/", 1, true) then
-		avisar("Error", "Los bundles no se pueden poner, usa el ID de una prenda", true)
+		avisar("Error", "Bundles can't be worn, use a single item's ID", true)
 		return
 	end
 	local id = tonumber(string.match(texto, "catalog/(%d+)") or string.match(texto, "%d+"))
 	if not id or id <= 0 or id > 2 ^ 53 then
-		avisar("Error", "Escribe un ID valido", true)
+		avisar("Error", "Enter a valid ID", true)
 		return
 	end
 	cajaId.Text = ""
 	ponerPrenda(id)
 end
-crearFila("PONER PRENDA", paginaMain, ejecutarId)
+crearFila("WEAR ITEM", paginaMain, ejecutarId)
 cajaId.FocusLost:Connect(function(enter)
 	if enter then
 		ejecutarId()
@@ -2952,13 +3038,13 @@ cajaId.FocusLost:Connect(function(enter)
 end)
 
 crearSeccion("AVATAR", paginaMain)
-crearFila("OCULTAR MIS ACCESORIOS", paginaMain, function()
+crearFila("HIDE MY ACCESSORIES", paginaMain, function()
 	sinBase = not sinBase
 	aplicarRopa()
 end, function()
 	return sinBase
 end)
-crearFila("RESETEAR TODO", paginaMain, function()
+crearFila("RESET ALL", paginaMain, function()
 	puestas = {}
 	sinBase = false
 	modoR6 = false
@@ -2976,7 +3062,7 @@ local function dibujarPuestas()
 		end
 	end
 	if #puestas == 0 then
-		crearTexto("NADA EQUIPADO TODAVIA", {
+		crearTexto("NOTHING EQUIPPED YET", {
 			Size = UDim2.new(1, 0, 0, 30), TextColor3 = TENUE,
 		}, paginaPuesto)
 	end
@@ -3000,7 +3086,7 @@ local function dibujarPuestas()
 			Font = FUENTE_NORMAL,
 			TextSize = 13,
 		}, fila))
-		crearBoton("QUITAR", {
+		crearBoton("REMOVE", {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -8, 0.5, 0),
 			Size = UDim2.fromOffset(74, 26),
@@ -3021,7 +3107,7 @@ local function alternarVentana()
 	ventana.Visible = not ventana.Visible
 	if ventana.Visible and primeraVez then
 		primeraVez = false
-		avisar("Visuals", "Modo local: solo tu veras los cambios")
+		avisar("Visuals", "Local mode: only you see the changes")
 	end
 end
 
