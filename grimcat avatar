@@ -80,8 +80,9 @@ local OUTFITS = {
 }
 
 local VELOCIDAD_NOMBRE = 0.04 -- segundos entre cada cambio de letras del nombre
-local GLITCH_CIAN = Color3.fromRGB(0, 255, 255)
-local GLITCH_ROSA = Color3.fromRGB(255, 0, 170)
+-- GUIs donde el nombre nunca se toca. Pon el nombre del ScreenGui: { ["MiCursor"] = true }
+local GUIS_INTACTAS = {}
+local VELOCIDAD_RGB = 0.25 -- vueltas al arcoiris por segundo del color del nombre
 
 -- Cada efecto se guarda como atributo del jugador
 local EFECTOS = {
@@ -1561,7 +1562,10 @@ do
 				if inicio == 1 then
 					antes = ""
 				end
-				if not string.find(antes, "[%w_]") and not string.find(despues, "[%w_]") then
+				-- "nombre.win" es una direccion web, no el nombre (sin contar etiquetas RichText)
+				local resto = string.gsub(string.sub(minusculas, fin + 1), "<[^>]*>", "")
+				local esWeb = string.find(resto, "^%.%w") ~= nil
+				if not esWeb and not string.find(antes, "[%w_]") and not string.find(despues, "[%w_]") then
 					if not mejorInicio or inicio < mejorInicio then
 						mejorInicio, mejorFin = inicio, fin
 					end
@@ -1591,6 +1595,36 @@ do
 		return hay and trozos or nil
 	end
 
+	-- RGB: todo el nombre de un solo color, que va recorriendo el arcoiris
+	local function colorRgb()
+		return Color3.fromHSV((os.clock() * VELOCIDAD_RGB) % 1, 1, 1)
+	end
+
+	-- Si la etiqueta es solo el nombre ("Ana", "@Ana") se colorea entera
+	local function pintar(etiqueta, datos)
+		if etiqueta.TextColor3 ~= datos.colorPuesto then
+			datos.color = etiqueta.TextColor3 -- el color que le puso el juego
+		end
+		etiqueta.TextColor3 = colorRgb()
+		datos.colorPuesto = etiqueta.TextColor3
+	end
+
+	local function despintar(etiqueta, datos)
+		if datos.colorPuesto and etiqueta.TextColor3 == datos.colorPuesto then
+			etiqueta.TextColor3 = datos.color
+		end
+		datos.color, datos.colorPuesto = nil, nil
+	end
+
+	local function esSoloNombre(trozos)
+		for _, trozo in ipairs(trozos) do
+			if type(trozo) == "string" and string.find(trozo, "[%w]") then
+				return false
+			end
+		end
+		return true
+	end
+
 	local function revolver(etiqueta, datos)
 		local salida = {}
 		for i, trozo in ipairs(datos.trozos) do
@@ -1598,6 +1632,9 @@ do
 		end
 		datos.ultimo = table.concat(salida)
 		etiqueta.Text = datos.ultimo
+		if datos.soloNombre then
+			pintar(etiqueta, datos)
+		end
 	end
 
 	local function revisar(etiqueta, datos)
@@ -1607,6 +1644,10 @@ do
 		end
 		datos.original, datos.ultimo = texto, nil
 		datos.trozos = partir(texto)
+		datos.soloNombre = datos.trozos ~= nil and esSoloNombre(datos.trozos)
+		if not datos.soloNombre then
+			despintar(etiqueta, datos)
+		end
 		if datos.trozos then
 			revolver(etiqueta, datos)
 		end
@@ -1614,6 +1655,10 @@ do
 
 	local function vigilarEtiqueta(objeto)
 		if vigilados[objeto] or not (objeto:IsA("TextLabel") or objeto:IsA("TextButton")) then
+			return
+		end
+		local pantalla = objeto:FindFirstAncestorOfClass("ScreenGui")
+		if pantalla and GUIS_INTACTAS[pantalla.Name] then
 			return
 		end
 		local datos = {}
@@ -1632,6 +1677,7 @@ do
 			if datos.trozos and objeto.Text == datos.ultimo then
 				objeto.Text = datos.original
 			end
+			despintar(objeto, datos)
 		end
 	end
 
@@ -1808,7 +1854,7 @@ do
 					end
 				end
 				if etiquetaTablero then
-					etiquetaTablero.TextColor3 = math.random() < 0.5 and GLITCH_CIAN or GLITCH_ROSA
+					etiquetaTablero.TextColor3 = colorRgb()
 				end
 				task.wait(VELOCIDAD_NOMBRE)
 			end
