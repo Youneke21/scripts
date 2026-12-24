@@ -4,7 +4,8 @@
 
 	- Cuernos reales de Roblox: Frozen, Fiery y Poisoned Horns
 	- Efectos: holo, portal en los pies, estrella y pierna izquierda
-	- Nombre glitch, emotes animados por codigo y outfits negro y rojo
+	- Nombre ilegible en la leaderboard y las GUIs, emotes animados por codigo y outfits negro y rojo
+	- Avatar R6 solo visual, con su forma de andar y sus emotes
 	- Alas, Korblox, Headless, catalogo real y ropa por ID
 
 	100 % local: los cambios son solo visuales y solo los ve LocalPlayer.
@@ -38,21 +39,23 @@ end
 ---------------------------------------------------------------------
 -- CONFIGURACION
 ---------------------------------------------------------------------
-local TITULO = "VISUALS GUI"
-local TECLA_ABRIR = Enum.KeyCode.K
+local TITULO = "Visuals Hub Premium"
+-- La tecla Ñ: Roblox la llama Semicolon, por su sitio en el teclado
+local TECLA_ABRIR = Enum.KeyCode.Semicolon
 local MAX_PRENDAS = 15
 
-local FONDO = Color3.fromRGB(29, 17, 41)
-local FONDO_BARRA = Color3.fromRGB(36, 22, 50)
-local FONDO_FILA = Color3.fromRGB(47, 29, 70)
-local FILA_ENCIMA = Color3.fromRGB(66, 42, 96)
-local LINEA = Color3.fromRGB(80, 53, 112)
-local LILA = Color3.fromRGB(181, 132, 205)
-local TEXTO = Color3.fromRGB(232, 222, 245)
-local TENUE = Color3.fromRGB(128, 100, 156)
-local ROJO = Color3.fromRGB(255, 110, 130)
-local FUENTE = Enum.Font.Arcade -- letra pixelada
-local FUENTE_NORMAL = Enum.Font.GothamMedium
+local FONDO = Color3.fromRGB(14, 14, 14)
+local FONDO_BARRA = Color3.fromRGB(14, 14, 14)
+local FONDO_FILA = Color3.fromRGB(24, 24, 24)
+local FILA_ENCIMA = Color3.fromRGB(58, 16, 16)
+local LINEA = Color3.fromRGB(48, 48, 48)
+local ACENTO = Color3.fromRGB(205, 0, 0)
+local TEXTO = Color3.fromRGB(228, 228, 228)
+local TENUE = Color3.fromRGB(140, 140, 140)
+local ROJO = Color3.fromRGB(255, 80, 80)
+local FUENTE = Enum.Font.Ubuntu
+local FUENTE_NORMAL = Enum.Font.Ubuntu
+local EMBLEMA = "rbxthumb://type=Asset&id=74891470&w=420&h=420" -- dibujo gris del fondo
 
 -- Articulos reales del catalogo: { id, tipo, nombre }
 local CUERNOS = {
@@ -62,8 +65,8 @@ local CUERNOS = {
 }
 local ALAS = { 126750290878491, 44, "BLACK & WHITE WINGS" }
 -- Tamano de las alas: ancho, alto y fondo (1 = tamano original)
-local ALAS_TAMANO = Vector3.new(2.5, 1.7, 1.5)
-local ALAS_SUBIR = 0.6 -- cuanto se suben, en studs
+local ALAS_TAMANO = Vector3.new(4.2, 1.6, 1.8)
+local ALAS_SUBIR = 0.9 -- cuanto se suben, en studs
 local KORBLOX = { 139607718, 31, "KORBLOX (RIGHT LEG)" }
 local HEADLESS = { 134082579, 17, "HEADLESS" }
 
@@ -75,7 +78,7 @@ local OUTFITS = {
 	{ "RED ARMOR", 14471978948, 76373099346708 },
 }
 
-local NOMBRE_ALTURA = 5.2 -- studs por encima de la cabeza (sobre la llama)
+local VELOCIDAD_NOMBRE = 0.04 -- segundos entre cada cambio de letras del nombre
 local GLITCH_CIAN = Color3.fromRGB(0, 255, 255)
 local GLITCH_ROSA = Color3.fromRGB(255, 0, 170)
 
@@ -85,7 +88,7 @@ local EFECTOS = {
 	{ "FX_Portal", "PORTAL EN LOS PIES" },
 	{ "FX_Estrella", "STAR HEAD" },
 	{ "FX_Pierna", "LEFT LEG EFFECT" },
-	{ "FX_Nombre", "NOMBRE GLITCH" },
+	{ "FX_Nombre", "OCULTAR NOMBRE" },
 }
 local ATRIBUTO_COLOR = "FX_Color"
 local COLORES = {
@@ -190,10 +193,6 @@ local function crear(clase, propiedades, padre)
 	return objeto
 end
 
-local function redondear(objeto, radio)
-	crear("UICorner", { CornerRadius = UDim.new(0, radio) }, objeto)
-end
-
 -- El texto se encoge para caber entero en vez de cortarse con "..."
 local function encajar(etiqueta, minimo)
 	crear("UITextSizeConstraint", { MaxTextSize = etiqueta.TextSize, MinTextSize = minimo or 6 }, etiqueta)
@@ -216,7 +215,7 @@ local function crearTexto(texto, propiedades, padre)
 		Font = FUENTE,
 		Text = texto,
 		TextColor3 = TEXTO,
-		TextSize = 10,
+		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, nil)
 	for nombre, valor in pairs(propiedades) do
@@ -234,13 +233,12 @@ local function crearBoton(texto, propiedades, padre)
 		Font = FUENTE,
 		Text = texto,
 		TextColor3 = TEXTO,
-		TextSize = 10,
+		TextSize = 13,
 	}, nil)
 	for nombre, valor in pairs(propiedades) do
 		boton[nombre] = valor
 	end
 	boton.Parent = padre
-	redondear(boton, 5)
 	local linea = borde(boton)
 	boton.MouseEnter:Connect(function()
 		TweenService:Create(boton, TweenInfo.new(0.12), { BackgroundColor3 = FILA_ENCIMA }):Play()
@@ -254,7 +252,8 @@ end
 ---------------------------------------------------------------------
 -- VENTANA
 ---------------------------------------------------------------------
-local ANCHO, ALTO = 420, 400
+local ANCHO, ALTO = 470, 480
+local ALTO_BARRA = 28
 
 -- Si quedo una copia anterior (script reiniciado), se quita
 local interfazJugador = jugador:WaitForChild("PlayerGui")
@@ -272,15 +271,6 @@ local gui = crear("ScreenGui", {
 	DisplayOrder = 50,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, interfazJugador)
-
-local botonAbrir = crearBoton("V", {
-	Name = "Abrir",
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 12, 0.5, 0),
-	Size = UDim2.fromOffset(44, 44),
-	TextSize = 18,
-	TextColor3 = LILA,
-}, gui)
 
 local ventana = crear("Frame", {
 	Name = "Ventana",
@@ -300,18 +290,38 @@ local cuerpo = crear("Frame", {
 	ClipsDescendants = true,
 	Active = true,
 }, ventana)
-redondear(cuerpo, 8)
-borde(cuerpo, Color3.fromRGB(56, 36, 78))
+borde(cuerpo, ACENTO)
 
--- Rayita de abajo, como en la referencia
-local rayita = crear("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 1, 9),
-	Size = UDim2.fromOffset(84, 3),
-	BackgroundColor3 = Color3.fromRGB(125, 190, 130),
-	BorderSizePixel = 0,
+-- Resplandor rojo alrededor: marcos cada vez mas grandes y transparentes
+local brillo = crear("Frame", {
+	Name = "Brillo",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 0,
 }, ventana)
-redondear(rayita, 2)
+for i = 1, 6 do
+	crear("Frame", {
+		Position = UDim2.fromOffset(-i * 2, -i * 2),
+		Size = UDim2.new(1, i * 4, 1, i * 4),
+		BackgroundColor3 = ACENTO,
+		BackgroundTransparency = 0.78 + i * 0.03,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+	}, brillo)
+end
+
+-- Emblema gris al fondo del panel
+crear("ImageLabel", {
+	Name = "Emblema",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.58),
+	Size = UDim2.fromOffset(300, 300),
+	BackgroundTransparency = 1,
+	Image = EMBLEMA,
+	ImageColor3 = Color3.fromRGB(150, 150, 150),
+	ImageTransparency = 0.78,
+	ZIndex = 0,
+}, cuerpo)
 
 -- En pantallas chicas la ventana se hace mas baja y estrecha manteniendo el
 -- tamano de la letra; solo se escala si ni asi cabe.
@@ -343,16 +353,16 @@ ajustarPantalla()
 -- Barra de titulo
 local barra = crear("Frame", {
 	Name = "Barra",
-	Size = UDim2.new(1, 0, 0, 36),
+	Size = UDim2.new(1, 0, 0, ALTO_BARRA),
 	BackgroundColor3 = FONDO_BARRA,
 	BorderSizePixel = 0,
 	Active = true,
 }, cuerpo)
-redondear(barra, 8)
-encajar(crearTexto(TITULO .. " | " .. jugador.DisplayName, {
-	Position = UDim2.fromOffset(14, 0),
-	Size = UDim2.new(1, -90, 1, 0),
-	TextSize = 12,
+encajar(crearTexto(TITULO .. " - " .. jugador.DisplayName, {
+	Position = UDim2.fromOffset(64, 0),
+	Size = UDim2.new(1, -128, 1, 0),
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Center,
 }, barra))
 local function iconoBarra(texto, x)
 	return crear("TextButton", {
@@ -419,14 +429,18 @@ local function avisar(tituloAviso, texto, esError)
 	local tarjeta = crear("CanvasGroup", {
 		Size = UDim2.new(1, 0, 0, 54),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(24, 28, 30),
+		BackgroundColor3 = FONDO,
 		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		LayoutOrder = numeroAviso,
 	}, avisos)
-	redondear(tarjeta, 9)
 	crear("UIPadding", { PaddingBottom = UDim.new(0, 8) }, tarjeta)
+	crear("Frame", {
+		Size = UDim2.fromOffset(2, 46),
+		BackgroundColor3 = ACENTO,
+		BorderSizePixel = 0,
+	}, tarjeta)
 	crearTexto(esError and "!" or "*", {
 		Size = UDim2.fromOffset(40, 46),
 		TextSize = 18,
@@ -469,13 +483,20 @@ end
 
 -- Pestanas
 local filaPestanas = crear("Frame", {
-	Position = UDim2.fromOffset(12, 44),
-	Size = UDim2.new(1, -24, 0, 26),
+	Position = UDim2.fromOffset(12, ALTO_BARRA),
+	Size = UDim2.new(1, -24, 0, 24),
 	BackgroundTransparency = 1,
+}, cuerpo)
+crear("Frame", {
+	Position = UDim2.fromOffset(10, ALTO_BARRA + 27),
+	Size = UDim2.new(1, -20, 0, 1),
+	BackgroundColor3 = ACENTO,
+	BorderSizePixel = 0,
 }, cuerpo)
 crear("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 4),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, 6),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, filaPestanas)
 
@@ -486,61 +507,89 @@ local function abrirPagina(nombre)
 	for clave, pagina in pairs(paginas) do
 		local activa = clave == nombre
 		pagina.marco.Visible = activa
-		pagina.boton.BackgroundColor3 = activa and LILA or FONDO_BARRA
-		pagina.boton.TextColor3 = activa and Color3.fromRGB(40, 20, 55) or TEXTO
+		pagina.boton.TextColor3 = activa and Color3.new(1, 1, 1) or TENUE
+		pagina.raya.Visible = activa
 	end
 	if alAbrirPagina[nombre] then
 		alAbrirPagina[nombre]()
 	end
 end
 
-local function crearPagina(nombre, orden, conLista)
+-- tipo: "columnas" (dos columnas de grupos), "lista" o nil (pagina vacia)
+local columnasDe = {} -- [pagina] = { marcos, altos, grupo }
+local function crearPagina(nombre, orden, tipo)
 	local propiedades = {
 		Name = nombre,
-		Position = UDim2.fromOffset(12, 78),
-		Size = UDim2.new(1, -18, 1, -86),
+		Position = UDim2.fromOffset(10, ALTO_BARRA + 34),
+		Size = UDim2.new(1, -16, 1, -(ALTO_BARRA + 42)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Visible = false,
 	}
-	if conLista then
+	if tipo then
 		propiedades.ScrollBarThickness = 3
-		propiedades.ScrollBarImageColor3 = LILA
+		propiedades.ScrollBarImageColor3 = ACENTO
 		propiedades.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		propiedades.CanvasSize = UDim2.new()
 	end
-	local marco = crear(conLista and "ScrollingFrame" or "Frame", propiedades, cuerpo)
-	if conLista then
-		crear("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, marco)
+	local marco = crear(tipo and "ScrollingFrame" or "Frame", propiedades, cuerpo)
+	if tipo then
+		crear("UIListLayout", {
+			FillDirection = tipo == "columnas" and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, marco)
 		crear("UIPadding", {
-			PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 8),
+			PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 6),
 			PaddingTop = UDim.new(0, 1), PaddingBottom = UDim.new(0, 6),
 		}, marco)
 	end
+	if tipo == "columnas" then
+		local datos = { marcos = {}, altos = { 0, 0 } }
+		for i = 1, 2 do
+			datos.marcos[i] = crear("Frame", {
+				Size = UDim2.new(0.5, -3, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				LayoutOrder = i,
+			}, marco)
+			crear("UIListLayout", {
+				Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+			}, datos.marcos[i])
+		end
+		columnasDe[marco] = datos
+	end
+
 	local boton = crear("TextButton", {
-		Size = UDim2.fromOffset(#nombre * 9 + 12, 24),
-		BackgroundColor3 = FONDO_BARRA,
-		BorderSizePixel = 0,
+		Size = UDim2.new(0, #nombre * 8 + 12, 1, 0),
+		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Font = FUENTE,
-		Text = nombre,
-		TextColor3 = TEXTO,
-		TextSize = 9,
+		Text = string.lower(nombre),
+		TextColor3 = TENUE,
+		TextSize = 14,
 		LayoutOrder = orden,
 	}, filaPestanas)
-	redondear(boton, 12)
-	paginas[nombre] = { marco = marco, boton = boton }
+	local raya = crear("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.new(1, -10, 0, 1),
+		BackgroundColor3 = ACENTO,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, boton)
+	paginas[nombre] = { marco = marco, boton = boton, raya = raya }
 	boton.Activated:Connect(function()
 		abrirPagina(nombre)
 	end)
 	return marco
 end
 
-local paginaMain = crearPagina("Main", 1, true)
-local paginaVisual = crearPagina("Visual", 2, true)
-local paginaEmotes = crearPagina("Emotes", 3, true)
-local paginaCatalogo = crearPagina("Catalogo", 4, false)
-local paginaPuesto = crearPagina("Puesto", 5, true)
+local paginaMain = crearPagina("Main", 1, "columnas")
+local paginaVisual = crearPagina("Visual", 2, "columnas")
+local paginaEmotes = crearPagina("Emotes", 3, "columnas")
+local paginaCatalogo = crearPagina("Catalogo", 4)
+local paginaPuesto = crearPagina("Puesto", 5, "lista")
 
 local ordenFila = 0
 local function siguiente()
@@ -548,59 +597,104 @@ local function siguiente()
 	return ordenFila
 end
 
-local function crearSeccion(texto, padre, sinLinea)
-	local caja = crear("Frame", {
-		Size = UDim2.new(1, 0, 0, sinLinea and 18 or 30),
-		BackgroundTransparency = 1,
-		LayoutOrder = siguiente(),
-	}, padre)
-	if not sinLinea then
-		crear("Frame", {
-			Position = UDim2.fromOffset(2, 6),
-			Size = UDim2.new(0.8, 0, 0, 1),
-			BackgroundColor3 = TENUE,
-			BackgroundTransparency = 0.4,
-			BorderSizePixel = 0,
-		}, caja)
-	end
-	crearTexto(texto, {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 4, 1, 0),
-		Size = UDim2.new(1, -4, 0, 16),
-		TextColor3 = TENUE,
-	}, caja)
+-- "PORTAL EN LOS PIES" -> "Portal En Los Pies"
+local function bonito(texto)
+	return (string.gsub(string.lower(texto), "(%a)(%w*)", function(primera, resto)
+		return string.upper(primera) .. resto
+	end))
 end
 
--- Fila con texto a la izquierda y estado a la derecha.
--- estado() devuelve true/false; sin estado siempre pone "button".
-local filasConEstado = {}
-local function crearFila(texto, padre, accion, estado)
-	local boton, linea = crearBoton("", {
-		Name = texto,
-		Size = UDim2.new(1, 0, 0, 28),
+-- Grupo con linea roja y titulo centrado; va a la columna mas corta
+local function crearSeccion(texto, pagina)
+	local datos = columnasDe[pagina]
+	local lado = datos.altos[1] <= datos.altos[2] and 1 or 2
+	datos.altos[lado] = datos.altos[lado] + 1.5
+	datos.lado = lado
+	local grupo = crear("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(19, 19, 19),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
 		LayoutOrder = siguiente(),
-	}, padre)
-	local izquierda = encajar(crearTexto(texto, {
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -90, 1, 0),
-	}, boton))
-	local derecha = crearTexto("button", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 0),
-		Size = UDim2.new(0, 70, 1, 0),
-		TextColor3 = LINEA,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, boton)
-	boton.Activated:Connect(accion)
-	if estado then
-		table.insert(filasConEstado, function()
-			local activo = estado()
-			derecha.Text = activo and "ON" or "button"
-			derecha.TextColor3 = activo and LILA or LINEA
-			linea.Color = activo and LILA or LINEA
-		end)
+	}, datos.marcos[lado])
+	borde(grupo, Color3.fromRGB(36, 36, 36))
+	crear("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, grupo)
+	crear("UIPadding", {
+		PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 7),
+	}, grupo)
+	crear("Frame", {
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = ACENTO,
+		BorderSizePixel = 0,
+		LayoutOrder = siguiente(),
+	}, grupo)
+	encajar(crearTexto(bonito(texto), {
+		Size = UDim2.new(1, 0, 0, 16),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		LayoutOrder = siguiente(),
+	}, grupo))
+	datos.grupo = grupo
+end
+
+-- Donde va lo siguiente que se anada a una pagina con grupos
+local function grupoDe(pagina)
+	local datos = columnasDe[pagina]
+	datos.altos[datos.lado] = datos.altos[datos.lado] + 1
+	return datos.grupo
+end
+
+-- Con estado() es una casilla que se pone roja; sin estado es un boton.
+local filasConEstado = {}
+local function crearFila(texto, pagina, accion, estado)
+	local grupo = grupoDe(pagina)
+	if not estado then
+		local boton = crearBoton("", {
+			Name = texto,
+			Size = UDim2.new(1, 0, 0, 22),
+			LayoutOrder = siguiente(),
+		}, grupo)
+		encajar(crearTexto(bonito(texto), {
+			Position = UDim2.fromOffset(4, 0),
+			Size = UDim2.new(1, -8, 1, 0),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, boton))
+		boton.Activated:Connect(accion)
+		return
 	end
-	return boton, izquierda
+
+	local boton = crear("TextButton", {
+		Name = texto,
+		Size = UDim2.new(1, 0, 0, 20),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		LayoutOrder = siguiente(),
+	}, grupo)
+	local casilla = crear("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 1, 0.5, 0),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = FONDO_FILA,
+		BorderSizePixel = 0,
+	}, boton)
+	local linea = borde(casilla)
+	local etiqueta = encajar(crearTexto(bonito(texto), {
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 1, 0),
+	}, boton))
+	boton.MouseEnter:Connect(function()
+		linea.Color = ACENTO
+	end)
+	boton.MouseLeave:Connect(function()
+		linea.Color = LINEA
+	end)
+	boton.Activated:Connect(accion)
+	table.insert(filasConEstado, function()
+		local activo = estado()
+		casilla.BackgroundColor3 = activo and ACENTO or FONDO_FILA
+		etiqueta.TextColor3 = activo and Color3.new(1, 1, 1) or TEXTO
+	end)
 end
 
 local function refrescarFilas()
@@ -614,6 +708,12 @@ end
 ---------------------------------------------------------------------
 local TEX = "rbxasset://textures/particles/"
 local carpetaFx = crear("Folder", { Name = "VisualsFx" }, workspace)
+local cuerpoR6 -- { modelo, raiz, ... } mientras se ve el avatar en R6
+-- El personaje que se ve en pantalla: el R6 visual o el tuyo de verdad
+local function personajeVisible()
+	return cuerpoR6 and cuerpoR6.modelo or jugador.Character
+end
+
 local activo -- efectos dibujados ahora mismo, o nil si no hay ninguno
 
 local function parteInvisible(tamano, padre)
@@ -837,82 +937,6 @@ DIBUJAR.FX_Pierna = function(fx, color, personaje)
 	end
 end
 
--- Nombre con efecto glitch: dos copias de color detras del texto principal
-DIBUJAR.FX_Nombre = function(fx)
-	local soporte = crearSoporte(fx, "cabeza", CFrame.new(0, NOMBRE_ALTURA, 0), 0)
-	local cartel = crear("BillboardGui", {
-		Size = UDim2.fromScale(9, 1.5),
-		LightInfluence = 0,
-		MaxDistance = 150,
-		ClipsDescendants = false,
-	}, soporte)
-	local letras = {}
-	for _, codigo in utf8.codes(jugador.DisplayName) do
-		table.insert(letras, utf8.char(codigo))
-	end
-	local function capa(color, transparencia, orden)
-		return crearTexto(jugador.DisplayName, {
-			Size = UDim2.fromScale(1, 1),
-			TextColor3 = color,
-			TextTransparency = transparencia,
-			TextScaled = true,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			ZIndex = orden,
-		}, cartel)
-	end
-	local cian, rosa = capa(GLITCH_CIAN, 0.25, 1), capa(GLITCH_ROSA, 0.25, 1)
-	local principal = capa(Color3.new(1, 1, 1), 0, 2)
-	principal.TextStrokeColor3 = Color3.fromRGB(20, 0, 40)
-	principal.TextStrokeTransparency = 0.4
-	local degradado = crear("UIGradient", {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, GLITCH_CIAN),
-			ColorSequenceKeypoint.new(0.35, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(0.65, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(1, GLITCH_ROSA),
-		}),
-	}, principal)
-	fx.nombre = {
-		letras = letras, cian = cian, rosa = rosa, principal = principal,
-		degradado = degradado, siguiente = 0, golpe = 0,
-	}
-end
-
-local SIMBOLOS_GLITCH = { "#", "%", "$", "&", "/", "0", "1", "X", "?", "+" }
-
-local function animarNombre(n, t)
-	local flotar = math.sin(t * 2.5) * 0.08
-	n.degradado.Offset = Vector2.new(math.sin(t * 1.8) * 0.6, 0)
-	if t < n.siguiente then
-		return
-	end
-	-- 20 cambios por segundo, con sacudidas fuertes de vez en cuando
-	n.siguiente = t + 0.05
-	if n.golpe > 0 then
-		n.golpe = n.golpe - 1
-	elseif math.random() < 0.08 then
-		n.golpe = math.random(3, 6)
-	end
-
-	local fuerte = n.golpe > 0
-	local separacion = fuerte and 0.05 or 0.012
-	local function azar(limite)
-		return (math.random() * 2 - 1) * limite
-	end
-	local texto = n.letras
-	if fuerte then
-		texto = {}
-		for i, letra in ipairs(n.letras) do
-			texto[i] = math.random() < 0.3 and SIMBOLOS_GLITCH[math.random(#SIMBOLOS_GLITCH)] or letra
-		end
-	end
-	texto = table.concat(texto)
-	n.principal.Text, n.cian.Text, n.rosa.Text = texto, texto, texto
-	n.principal.Position = UDim2.fromScale(fuerte and azar(0.03) or 0, flotar + (fuerte and azar(0.08) or 0))
-	n.cian.Position = UDim2.fromScale(-separacion + azar(separacion), flotar + azar(separacion * 2))
-	n.rosa.Position = UDim2.fromScale(separacion + azar(separacion), flotar + azar(separacion * 2))
-end
-
 -- Un cuadro de animacion. Solo mueve cosas: las medidas ya estan calculadas.
 local function animar()
 	local fx = activo
@@ -942,9 +966,6 @@ local function animar()
 			end
 		end
 	end
-	if fx.nombre then
-		animarNombre(fx.nombre, t)
-	end
 end
 
 local function borrarFx()
@@ -958,7 +979,7 @@ end
 
 local function dibujarFx()
 	borrarFx()
-	local personaje = jugador.Character
+	local personaje = personajeVisible()
 	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
 	local cabeza = personaje and personaje:FindFirstChild("Head")
 	if not raiz or not cabeza then
@@ -967,7 +988,7 @@ local function dibujarFx()
 
 	local elegidos = {}
 	for _, efecto in ipairs(EFECTOS) do
-		if jugador:GetAttribute(efecto[1]) then
+		if DIBUJAR[efecto[1]] and jugador:GetAttribute(efecto[1]) then
 			table.insert(elegidos, efecto[1])
 		end
 	end
@@ -1257,6 +1278,17 @@ local function buscarArticulaciones(personaje)
 	return lista
 end
 
+-- Acerca cada articulacion a su pose; "suave" va de 0 (nada) a 1 (de golpe)
+local RECTO = CFrame.new()
+local function aplicarPose(articulaciones, angulos, suave)
+	for _, a in ipairs(articulaciones) do
+		-- Pasa el giro del espacio del cuerpo al de la articulacion
+		local meta = a.inversa * (angulos[a.clave] or RECTO) * a.base
+		a.actual = a.actual:Lerp(meta, suave)
+		a.motor.Transform = a.actual
+	end
+end
+
 local function hacerEmote(nombre, pose)
 	local repetido = emoteActivo and emoteActivo.nombre == nombre
 	pararEmote()
@@ -1269,13 +1301,13 @@ local function hacerEmote(nombre, pose)
 		return
 	end
 
-	local emote = { nombre = nombre, conexiones = {}, articulaciones = buscarArticulaciones(personaje) }
+	local emote = { nombre = nombre, conexiones = {}, articulaciones = buscarArticulaciones(personajeVisible()) }
 	if #emote.articulaciones == 0 then
 		avisar("Emote", "Este personaje no se puede animar", true)
 		return
 	end
 	emoteActivo = emote
-	local recto, inicio, anterior = CFrame.new(), os.clock(), os.clock()
+	local inicio, anterior = os.clock(), os.clock()
 
 	-- PreSimulation va despues de las animaciones normales, asi que las tapa
 	table.insert(emote.conexiones, RunService.PreSimulation:Connect(function()
@@ -1286,15 +1318,169 @@ local function hacerEmote(nombre, pose)
 		local ahora = os.clock()
 		local suave = 1 - math.exp(-(ahora - anterior) * 20)
 		anterior = ahora
-		local angulos = pose(ahora - inicio)
-		for _, a in ipairs(emote.articulaciones) do
-			-- Pasa el giro del espacio del cuerpo al de la articulacion
-			local meta = a.inversa * (angulos[a.clave] or recto) * a.base
-			a.actual = a.actual:Lerp(meta, suave)
-			a.motor.Transform = a.actual
-		end
+		aplicarPose(emote.articulaciones, pose(ahora - inicio), suave)
 	end))
 	refrescarFilas()
+end
+
+---------------------------------------------------------------------
+-- AVATAR R6 (solo visual: tu personaje real sigue siendo R15 por debajo)
+---------------------------------------------------------------------
+local modoR6 = false
+local PASO_R6 = "VisualsR6"
+
+-- Como se mueve el cuerpo R6 cuando no hay emote
+local function poseAndar(humanoide, velocidad, fase, t)
+	local estado = humanoide:GetState()
+	if humanoide.Sit then
+		return { piernaD = giro(90, 0, 0), piernaI = giro(90, 0, 0), brazoD = giro(35, 0, 0), brazoI = giro(35, 0, 0) }
+	elseif estado == Enum.HumanoidStateType.Climbing then
+		local trepar = math.sin(t * 9) * math.min(math.abs(velocidad.Y) / 6, 1)
+		return {
+			brazoD = giro(150 + trepar * 30, 0, 0), brazoI = giro(150 - trepar * 30, 0, 0),
+			piernaD = giro(20 - trepar * 25, 0, 0), piernaI = giro(20 + trepar * 25, 0, 0),
+		}
+	elseif humanoide.FloorMaterial == Enum.Material.Air then
+		return { brazoD = giro(170, 0, 0), brazoI = giro(170, 0, 0), piernaD = giro(8, 0, 0), piernaI = giro(-8, 0, 0) }
+	end
+	local rapidez = Vector3.new(velocidad.X, 0, velocidad.Z).Magnitude
+	if rapidez < 0.5 then
+		local respirar = math.sin(t * 1.6) * 2
+		return { brazoD = giro(respirar, 0, 2), brazoI = giro(-respirar, 0, -2) }
+	end
+	local paso = math.sin(fase) * 45 * math.min(rapidez / 14, 1)
+	return {
+		brazoD = giro(paso, 0, 0), brazoI = giro(-paso, 0, 0),
+		piernaD = giro(-paso, 0, 0), piernaI = giro(paso, 0, 0),
+	}
+end
+
+local function quitarCuerpoR6()
+	local cuerpoVisual = cuerpoR6
+	if not cuerpoVisual then
+		return
+	end
+	pararEmote()
+	cuerpoR6 = nil
+	RunService:UnbindFromRenderStep(PASO_R6)
+	desconectarLista(cuerpoVisual.conexiones)
+	for pieza in pairs(cuerpoVisual.tapadas) do
+		pieza.LocalTransparencyModifier = 0
+	end
+	for efecto, estaba in pairs(cuerpoVisual.apagados) do
+		efecto.Enabled = estaba
+	end
+	cuerpoVisual.modelo:Destroy()
+	pedirFx()
+end
+
+local function ponerCuerpoR6(modelo, personaje, humanoide)
+	pararEmote()
+	quitarCuerpoR6()
+	local raizReal = personaje:FindFirstChild("HumanoidRootPart")
+	local raiz = modelo:FindFirstChild("HumanoidRootPart")
+	local humanoideR6 = modelo:FindFirstChildOfClass("Humanoid")
+	if not raizReal or not raiz or not humanoideR6 then
+		error("no se pudo crear el cuerpo R6", 0)
+	end
+
+	-- Es un muneco: ni choca, ni camina solo, ni ensena nombre o vida
+	humanoideR6.EvaluateStateMachine = false
+	humanoideR6.RequiresNeck = false
+	humanoideR6.BreakJointsOnDeath = false
+	humanoideR6.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoideR6.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	local piezas = {}
+	for _, objeto in ipairs(modelo:GetDescendants()) do
+		if objeto:IsA("BasePart") then
+			objeto.CanCollide = false
+			objeto.CanTouch = false
+			objeto.CanQuery = false
+			objeto.Massless = true
+			objeto.Anchored = objeto == raiz
+			table.insert(piezas, objeto)
+		elseif objeto:IsA("Decal") then
+			table.insert(piezas, objeto)
+		elseif objeto:IsA("LuaSourceContainer") then
+			objeto:Destroy()
+		end
+	end
+	modelo.Name = "CuerpoR6"
+	raiz.CFrame = raizReal.CFrame
+	modelo.Parent = carpetaFx
+
+	local cuerpoVisual = {
+		modelo = modelo, conexiones = {}, articulaciones = buscarArticulaciones(modelo),
+		tapadas = {}, apagados = {},
+	}
+	cuerpoR6 = cuerpoVisual
+
+	-- Esconde tu cuerpo real (y sus particulas) solo en tu pantalla
+	local function tapar(objeto)
+		if objeto:FindFirstAncestorOfClass("Tool") then
+			return -- lo que lleves en la mano se sigue viendo
+		end
+		if objeto:IsA("BasePart") or objeto:IsA("Decal") then
+			cuerpoVisual.tapadas[objeto] = true
+		elseif objeto:IsA("ParticleEmitter") or objeto:IsA("Fire") or objeto:IsA("Smoke")
+			or objeto:IsA("Sparkles") or objeto:IsA("Trail") or objeto:IsA("Beam") or objeto:IsA("Light") then
+			cuerpoVisual.apagados[objeto] = objeto.Enabled
+			objeto.Enabled = false
+		end
+	end
+	for _, objeto in ipairs(personaje:GetDescendants()) do
+		tapar(objeto)
+	end
+	table.insert(cuerpoVisual.conexiones, personaje.DescendantAdded:Connect(tapar))
+	table.insert(cuerpoVisual.conexiones, personaje.DescendantRemoving:Connect(function(objeto)
+		cuerpoVisual.tapadas[objeto] = nil
+		cuerpoVisual.apagados[objeto] = nil
+	end))
+	table.insert(cuerpoVisual.conexiones, humanoide.Died:Connect(quitarCuerpoR6))
+
+	-- Despues de la camara: sigue a tu cuerpo real y lo mantiene escondido
+	local primeraPersona = false
+	RunService:BindToRenderStep(PASO_R6, Enum.RenderPriority.Last.Value, function()
+		-- El centro de un R6 esta a 3 studs del suelo
+		local altura = 3 - (raizReal.Size.Y / 2 + humanoide.HipHeight)
+		raiz.CFrame = raizReal.CFrame * CFrame.new(0, altura, 0)
+		for pieza in pairs(cuerpoVisual.tapadas) do
+			if pieza.LocalTransparencyModifier ~= 1 then
+				pieza.LocalTransparencyModifier = 1
+			end
+		end
+		local camara = workspace.CurrentCamera
+		local cerca = camara ~= nil and (camara.CFrame.Position - camara.Focus.Position).Magnitude < 1
+		if cerca ~= primeraPersona then
+			primeraPersona = cerca
+			for _, pieza in ipairs(piezas) do
+				pieza.LocalTransparencyModifier = cerca and 1 or 0
+			end
+		end
+		if activo then
+			animar() -- los efectos siguen al cuerpo sin ir un cuadro atrasados
+		end
+	end)
+
+	local fase, anterior = 0, os.clock()
+	table.insert(cuerpoVisual.conexiones, RunService.PreSimulation:Connect(function()
+		local ahora = os.clock()
+		local dt = ahora - anterior
+		anterior = ahora
+		if emoteActivo then
+			return -- el emote manda sobre las articulaciones
+		end
+		local velocidad = raizReal.AssemblyLinearVelocity
+		fase = fase + Vector3.new(velocidad.X, 0, velocidad.Z).Magnitude * dt * 0.6
+		aplicarPose(cuerpoVisual.articulaciones, poseAndar(humanoide, velocidad, fase, ahora), 1 - math.exp(-dt * 16))
+	end))
+
+	for _, hijo in ipairs(modelo:GetChildren()) do
+		if hijo:IsA("Accessory") then
+			task.spawn(agrandarSiSonAlas, hijo)
+		end
+	end
+	pedirFx()
 end
 
 ---------------------------------------------------------------------
@@ -1305,6 +1491,7 @@ local conexionesPersonaje = {}
 local function soltarPersonaje()
 	desconectarLista(conexionesPersonaje)
 	pararEmote()
+	quitarCuerpoR6()
 	borrarFx()
 end
 
@@ -1330,9 +1517,337 @@ local function vigilarPersonaje(personaje)
 	pedirFx()
 end
 
+---------------------------------------------------------------------
+-- NOMBRE ILEGIBLE (en las GUIs y en la leaderboard, solo en tu pantalla)
+---------------------------------------------------------------------
+local ocultarNombre -- ocultarNombre(true) lo activa, ocultarNombre(false) lo quita
+do
+	local StarterGui = game:GetService("StarterGui")
+	-- Sin "<", ">" ni "&" para no romper los textos con RichText
+	local LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghkmnopqrsuvwxyz0123456789#$%@?!*+=/"
+	local MAX_STATS = 4
+
+	local encendido = false
+	local conexionesNombre = {}
+	local vigilados = {} -- [etiqueta] = { conexion, original, trozos, ultimo }
+	local tablero, etiquetaTablero, firmaTablero
+	local leaderboardOficial = true
+
+	local function revuelto(largo)
+		local salida = {}
+		for i = 1, largo do
+			local n = math.random(#LETRAS)
+			salida[i] = string.sub(LETRAS, n, n)
+		end
+		return table.concat(salida)
+	end
+
+	-- Primero el nombre mas largo, por si uno contiene al otro
+	local nombres = { string.lower(jugador.DisplayName), string.lower(jugador.Name) }
+	table.sort(nombres, function(a, b)
+		return #a > #b
+	end)
+
+	local function buscarNombre(minusculas, desde)
+		local mejorInicio, mejorFin
+		for _, nombre in ipairs(nombres) do
+			local inicio, fin = string.find(minusculas, nombre, desde, true)
+			while inicio do
+				-- Tiene que ser el nombre entero, no parte de otra palabra
+				local antes = string.sub(minusculas, inicio - 1, inicio - 1)
+				local despues = string.sub(minusculas, fin + 1, fin + 1)
+				if inicio == 1 then
+					antes = ""
+				end
+				if not string.find(antes, "[%w_]") and not string.find(despues, "[%w_]") then
+					if not mejorInicio or inicio < mejorInicio then
+						mejorInicio, mejorFin = inicio, fin
+					end
+					break
+				end
+				inicio, fin = string.find(minusculas, nombre, fin + 1, true)
+			end
+		end
+		return mejorInicio, mejorFin
+	end
+
+	-- Parte el texto en trozos: los textos se dejan y los numeros se revuelven
+	local function partir(texto)
+		local minusculas = string.lower(texto)
+		local trozos, desde, hay = {}, 1, false
+		while true do
+			local inicio, fin = buscarNombre(minusculas, desde)
+			if not inicio then
+				break
+			end
+			hay = true
+			table.insert(trozos, string.sub(texto, desde, inicio - 1))
+			table.insert(trozos, utf8.len(string.sub(texto, inicio, fin)) or fin - inicio + 1)
+			desde = fin + 1
+		end
+		table.insert(trozos, string.sub(texto, desde))
+		return hay and trozos or nil
+	end
+
+	local function revolver(etiqueta, datos)
+		local salida = {}
+		for i, trozo in ipairs(datos.trozos) do
+			salida[i] = type(trozo) == "number" and revuelto(trozo) or trozo
+		end
+		datos.ultimo = table.concat(salida)
+		etiqueta.Text = datos.ultimo
+	end
+
+	local function revisar(etiqueta, datos)
+		local texto = etiqueta.Text
+		if texto == datos.ultimo then
+			return -- el cambio lo hicimos nosotros
+		end
+		datos.original, datos.ultimo = texto, nil
+		datos.trozos = partir(texto)
+		if datos.trozos then
+			revolver(etiqueta, datos)
+		end
+	end
+
+	local function vigilarEtiqueta(objeto)
+		if vigilados[objeto] or not (objeto:IsA("TextLabel") or objeto:IsA("TextButton")) then
+			return
+		end
+		local datos = {}
+		vigilados[objeto] = datos
+		datos.conexion = objeto:GetPropertyChangedSignal("Text"):Connect(function()
+			revisar(objeto, datos)
+		end)
+		revisar(objeto, datos)
+	end
+
+	local function soltarEtiqueta(objeto)
+		local datos = vigilados[objeto]
+		if datos then
+			vigilados[objeto] = nil
+			datos.conexion:Disconnect()
+			if datos.trozos and objeto.Text == datos.ultimo then
+				objeto.Text = datos.original
+			end
+		end
+	end
+
+	-- Leaderboard propia: la oficial guarda el nombre y no deja cambiarlo
+	local function textoStat(valor)
+		if type(valor) ~= "number" then
+			return tostring(valor)
+		elseif math.abs(valor) >= 1e9 then
+			return string.format("%.1fB", valor / 1e9)
+		elseif math.abs(valor) >= 1e6 then
+			return string.format("%.1fM", valor / 1e6)
+		elseif math.abs(valor) >= 1e4 then
+			return string.format("%.1fK", valor / 1e3)
+		elseif valor % 1 == 0 then
+			return string.format("%d", valor)
+		end
+		return string.format("%.2f", valor)
+	end
+
+	local function leerJugadores()
+		local columnas, vistas, filas = {}, {}, {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local fila = { jugador = plr, stats = {}, equipo = plr.Team and plr.Team.Name or "" }
+			local carpeta = plr:FindFirstChild("leaderstats")
+			for _, stat in ipairs(carpeta and carpeta:GetChildren() or {}) do
+				if stat:IsA("ValueBase") then
+					if not vistas[stat.Name] and #columnas < MAX_STATS then
+						vistas[stat.Name] = true
+						table.insert(columnas, stat.Name)
+					end
+					fila.stats[stat.Name] = stat.Value
+				end
+			end
+			table.insert(filas, fila)
+		end
+		local principal = columnas[1]
+		table.sort(filas, function(a, b)
+			if a.equipo ~= b.equipo then
+				return a.equipo < b.equipo
+			end
+			local x = principal and tonumber(a.stats[principal]) or 0
+			local y = principal and tonumber(b.stats[principal]) or 0
+			if x ~= y then
+				return x > y
+			end
+			return string.lower(a.jugador.DisplayName) < string.lower(b.jugador.DisplayName)
+		end)
+		return columnas, filas
+	end
+
+	local function dibujarTablero()
+		local columnas, filas = leerJugadores()
+		-- Solo se rehace si cambio algo
+		local firma = { table.concat(columnas, "|"), tostring(gui.AbsoluteSize.Y) }
+		for _, fila in ipairs(filas) do
+			table.insert(firma, fila.jugador.Name .. "|" .. fila.equipo)
+			for _, columna in ipairs(columnas) do
+				table.insert(firma, tostring(fila.stats[columna]))
+			end
+		end
+		firma = table.concat(firma, "\n")
+		if firma == firmaTablero then
+			return
+		end
+		firmaTablero = firma
+
+		for _, hijo in ipairs(tablero:GetChildren()) do
+			if hijo:IsA("GuiObject") then
+				hijo:Destroy()
+			end
+		end
+		local ancho = 170 + #columnas * 64
+		local function celda(texto, x, anchoCelda, fila, color, centrada)
+			return crearTexto(texto, {
+				Position = UDim2.fromOffset(x, 0),
+				Size = UDim2.new(0, anchoCelda, 1, 0),
+				Font = FUENTE_NORMAL,
+				TextSize = 14,
+				TextColor3 = color,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextXAlignment = centrada and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
+			}, fila)
+		end
+		local function crearLinea(orden, transparencia)
+			return crear("Frame", {
+				Size = UDim2.new(1, 0, 0, 28),
+				BackgroundColor3 = Color3.fromRGB(18, 18, 21),
+				BackgroundTransparency = transparencia,
+				BorderSizePixel = 0,
+				LayoutOrder = orden,
+			}, tablero)
+		end
+
+		local alto = #filas * 30
+		if #columnas > 0 then
+			alto = alto + 30
+			local cabecera = crearLinea(0, 0.15)
+			celda("People", 10, 150, cabecera, Color3.new(1, 1, 1))
+			for i, columna in ipairs(columnas) do
+				celda(columna, 164 + (i - 1) * 64, 60, cabecera, Color3.new(1, 1, 1), true)
+			end
+		end
+		etiquetaTablero = nil
+		for i, fila in ipairs(filas) do
+			local linea = crearLinea(i, 0.35)
+			local blanco = Color3.fromRGB(235, 235, 240)
+			local color = fila.jugador.Team and fila.jugador.TeamColor.Color or blanco
+			local nombre = celda(fila.jugador.DisplayName, 10, 150, linea, color)
+			if fila.jugador == jugador then
+				nombre.TextTruncate = Enum.TextTruncate.None
+				nombre.ClipsDescendants = true
+				etiquetaTablero = nombre
+				vigilarEtiqueta(nombre) -- ya mismo, para que no se vea ni un instante
+			end
+			for k, columna in ipairs(columnas) do
+				local valor = fila.stats[columna]
+				celda(valor == nil and "-" or textoStat(valor), 164 + (k - 1) * 64, 60, linea, blanco, true)
+			end
+		end
+		tablero.Size = UDim2.fromOffset(ancho, math.min(alto, math.max(gui.AbsoluteSize.Y * 0.45, 90)))
+		tablero.CanvasSize = UDim2.fromOffset(0, alto)
+	end
+
+	local function encender()
+		-- Tu nombre en las GUIs del juego y en carteles del mapa
+		for _, lugar in ipairs({ interfazJugador, workspace }) do
+			table.insert(conexionesNombre, lugar.DescendantAdded:Connect(vigilarEtiqueta))
+			table.insert(conexionesNombre, lugar.DescendantRemoving:Connect(soltarEtiqueta))
+			for _, objeto in ipairs(lugar:GetDescendants()) do
+				vigilarEtiqueta(objeto)
+			end
+		end
+
+		-- Cambia la leaderboard oficial por la propia
+		local ok, visible = pcall(function()
+			return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList)
+		end)
+		leaderboardOficial = not ok or visible
+		if leaderboardOficial then
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			end)
+			tablero = crear("ScrollingFrame", {
+				Name = "Leaderboard",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -8, 0, 6),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScrollBarThickness = 3,
+				ZIndex = 0,
+			}, gui)
+			crear("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, tablero)
+			firmaTablero = nil
+			dibujarTablero()
+			table.insert(conexionesNombre, UserInputService.InputBegan:Connect(function(input, procesado)
+				if not procesado and input.KeyCode == Enum.KeyCode.Tab then
+					tablero.Visible = not tablero.Visible
+				end
+			end))
+		end
+
+		local miTurno = {}
+		encendido = miTurno
+		task.spawn(function()
+			local siguienteTablero = 0
+			while encendido == miTurno do
+				if tablero and os.clock() >= siguienteTablero then
+					siguienteTablero = os.clock() + 0.5
+					dibujarTablero()
+				end
+				for etiqueta, datos in pairs(vigilados) do
+					if datos.trozos then
+						revolver(etiqueta, datos)
+					end
+				end
+				if etiquetaTablero then
+					etiquetaTablero.TextColor3 = math.random() < 0.5 and GLITCH_CIAN or GLITCH_ROSA
+				end
+				task.wait(VELOCIDAD_NOMBRE)
+			end
+		end)
+	end
+
+	local function apagar()
+		encendido = false
+		desconectarLista(conexionesNombre)
+		local lista = {}
+		for etiqueta in pairs(vigilados) do
+			table.insert(lista, etiqueta)
+		end
+		for _, etiqueta in ipairs(lista) do
+			soltarEtiqueta(etiqueta)
+		end
+		if tablero then
+			tablero:Destroy()
+			tablero, etiquetaTablero = nil, nil
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+			end)
+		end
+	end
+
+	function ocultarNombre(activar)
+		if activar and not encendido then
+			encender()
+		elseif not activar and encendido then
+			apagar()
+		end
+	end
+end
+
 local function ponerAtributo(nombre, valor)
 	jugador:SetAttribute(nombre, valor)
-	pedirFx()
+	if nombre == "FX_Nombre" then
+		ocultarNombre(valor)
+	else
+		pedirFx()
+	end
 	refrescarFilas()
 end
 
@@ -1489,11 +2004,28 @@ local function aplicarLocal()
 	end
 
 	local desc = construirDescripcion(descripcionBase, puestas, sinBase)
-	local maniqui = Players:CreateHumanoidModelFromDescriptionAsync(desc, humanoide.RigType)
+	local enR6 = modoR6 and humanoide.RigType == Enum.HumanoidRigType.R15
+	local maniqui = Players:CreateHumanoidModelFromDescriptionAsync(
+		desc, enR6 and Enum.HumanoidRigType.R6 or humanoide.RigType)
 	desc:Destroy()
 
 	-- Puede que hayas reaparecido mientras Roblox respondia
 	local vigente = jugador.Character == personaje and personaje.Parent ~= nil
+		and humanoide.Health > 0
+	if enR6 then
+		-- El maniqui ya sale vestido: pasa a ser el cuerpo que se ve
+		if vigente and modoR6 then
+			local bien, motivo = pcall(ponerCuerpoR6, maniqui, personaje, humanoide)
+			if bien then
+				return true
+			end
+			quitarCuerpoR6()
+			maniqui:Destroy()
+			error(motivo, 0)
+		end
+		maniqui:Destroy()
+		return false
+	end
 	local ok, fallo = true, nil
 	if vigente then
 		ok, fallo = pcall(copiarManiqui, maniqui, personaje, humanoide)
@@ -1592,6 +2124,20 @@ local function ponerPrenda(id)
 
 	table.insert(puestas, { id = id, tipo = tipo, nombre = tostring(info.Name) })
 	avisar("Equipado", tostring(info.Name))
+	aplicarRopa()
+end
+
+local function alternarR6()
+	local personaje = jugador.Character
+	local humanoide = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	if not modoR6 and humanoide and humanoide.RigType == Enum.HumanoidRigType.R6 then
+		avisar("Avatar R6", "Tu avatar ya es R6 en este juego")
+		return
+	end
+	modoR6 = not modoR6
+	if not modoR6 then
+		quitarCuerpoR6()
+	end
 	aplicarRopa()
 end
 
@@ -1712,7 +2258,6 @@ local cajaBuscar = crear("TextBox", {
 	TextColor3 = TEXTO,
 	TextSize = 13,
 }, paginaCatalogo)
-redondear(cajaBuscar, 5)
 borde(cajaBuscar)
 
 local botonBuscar = crearBoton("BUSCAR", {
@@ -1727,7 +2272,7 @@ local filaCategorias = crear("ScrollingFrame", {
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 3,
-	ScrollBarImageColor3 = LILA,
+	ScrollBarImageColor3 = ACENTO,
 	ScrollingDirection = Enum.ScrollingDirection.X,
 	AutomaticCanvasSize = Enum.AutomaticSize.X,
 	CanvasSize = UDim2.new(),
@@ -1745,7 +2290,7 @@ local rejilla = crear("ScrollingFrame", {
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 3,
-	ScrollBarImageColor3 = LILA,
+	ScrollBarImageColor3 = ACENTO,
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 }, paginaCatalogo)
@@ -1774,7 +2319,7 @@ local function marcarTarjetas()
 	for id, tarjeta in pairs(tarjetas) do
 		local puesta = estaPuesta(id) ~= nil
 		tarjeta.estado.Text = puesta and "PUESTO" or tarjeta.precio
-		tarjeta.estado.TextColor3 = puesta and LILA or TENUE
+		tarjeta.estado.TextColor3 = puesta and ACENTO or TENUE
 	end
 end
 table.insert(alCambiarRopa, marcarTarjetas)
@@ -1811,7 +2356,7 @@ local function crearTarjeta(item, orden)
 	local estado = crearTexto("", {
 		Position = UDim2.new(0, 5, 1, -20),
 		Size = UDim2.new(1, -10, 0, 16),
-		TextSize = 9,
+		TextSize = 12,
 	}, boton)
 	tarjetas[id] = { estado = estado, precio = textoPrecio(item) }
 
@@ -1906,13 +2451,13 @@ end)
 local botonesCategoria = {}
 local function marcarCategoria()
 	for categoria, linea in pairs(botonesCategoria) do
-		linea.Color = categoria == categoriaActual and LILA or LINEA
+		linea.Color = categoria == categoriaActual and ACENTO or LINEA
 	end
 end
 for i, categoria in ipairs(CATEGORIAS) do
 	local boton, linea = crearBoton(categoria[1], {
 		Size = UDim2.fromOffset(#categoria[1] * 9 + 16, 24),
-		TextSize = 9,
+		TextSize = 12,
 		LayoutOrder = i,
 	}, filaCategorias)
 	botonesCategoria[categoria] = linea
@@ -1933,7 +2478,7 @@ end
 ---------------------------------------------------------------------
 -- PAGINA: VISUAL
 ---------------------------------------------------------------------
-crearSeccion("EFFECT", paginaVisual, true)
+crearSeccion("EFFECT", paginaVisual)
 for _, efecto in ipairs(EFECTOS) do
 	crearFila(efecto[2], paginaVisual, function()
 		local activar = not jugador:GetAttribute(efecto[1])
@@ -1949,25 +2494,24 @@ local filaColores = crear("Frame", {
 	Size = UDim2.new(1, 0, 0, 28),
 	BackgroundTransparency = 1,
 	LayoutOrder = siguiente(),
-}, paginaVisual)
+}, grupoDe(paginaVisual))
 crear("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 8),
+	Padding = UDim.new(0, 5),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 	VerticalAlignment = Enum.VerticalAlignment.Center,
 }, filaColores)
-crear("UIPadding", { PaddingLeft = UDim.new(0, 4) }, filaColores)
+crear("UIPadding", { PaddingLeft = UDim.new(0, 2) }, filaColores)
 for i, datos in ipairs(COLORES) do
 	local muestra = crear("TextButton", {
 		Name = datos[1],
-		Size = UDim2.fromOffset(24, 24),
+		Size = UDim2.new(1 / #COLORES, -5, 0, 14),
 		BackgroundColor3 = datos[2],
 		BorderSizePixel = 0,
 		AutoButtonColor = true,
 		Text = "",
 		LayoutOrder = i,
 	}, filaColores)
-	redondear(muestra, 12)
 	local linea = borde(muestra)
 	linea.Thickness = 2
 	table.insert(filasConEstado, function()
@@ -2011,7 +2555,12 @@ crearFila("QUITAR VISUALES", paginaVisual, quitarVisuales)
 ---------------------------------------------------------------------
 -- PAGINA: EMOTES
 ---------------------------------------------------------------------
-crearSeccion("EMOTES (SE PARAN AL CAMINAR)", paginaEmotes, true)
+crearSeccion("CUERPO", paginaEmotes)
+crearFila("AVATAR R6 (SOLO VISUAL)", paginaEmotes, alternarR6, function()
+	return modoR6
+end)
+
+crearSeccion("EMOTES (SE PARAN AL CAMINAR)", paginaEmotes)
 for _, emote in ipairs(EMOTES) do
 	crearFila(emote[1], paginaEmotes, function()
 		hacerEmote(emote[1], emote[2])
@@ -2024,22 +2573,21 @@ crearFila("PARAR EMOTE", paginaEmotes, pararEmote)
 ---------------------------------------------------------------------
 -- PAGINA: MAIN
 ---------------------------------------------------------------------
-crearSeccion("ROPA POR ID", paginaMain, true)
+crearSeccion("ROPA POR ID", paginaMain)
 local cajaId = crear("TextBox", {
-	Size = UDim2.new(1, 0, 0, 32),
+	Size = UDim2.new(1, 0, 0, 26),
 	BackgroundColor3 = FONDO_FILA,
 	BorderSizePixel = 0,
 	ClearTextOnFocus = false,
 	ClipsDescendants = true,
 	Font = FUENTE_NORMAL,
-	PlaceholderText = "ID o enlace de roblox.com/catalog/...",
+	PlaceholderText = "ID o enlace del catalogo",
 	PlaceholderColor3 = TENUE,
 	Text = "",
 	TextColor3 = TEXTO,
 	TextSize = 13,
 	LayoutOrder = siguiente(),
-}, paginaMain)
-redondear(cajaId, 5)
+}, grupoDe(paginaMain))
 borde(cajaId)
 
 local function ejecutarId()
@@ -2073,6 +2621,8 @@ end)
 crearFila("RESETEAR TODO", paginaMain, function()
 	puestas = {}
 	sinBase = false
+	modoR6 = false
+	quitarCuerpoR6()
 	quitarVisuales()
 end)
 
@@ -2097,7 +2647,6 @@ local function dibujarPuestas()
 			BorderSizePixel = 0,
 			LayoutOrder = i,
 		}, paginaPuesto)
-		redondear(fila, 5)
 		borde(fila)
 		crear("ImageLabel", {
 			Position = UDim2.fromOffset(6, 4),
@@ -2136,12 +2685,11 @@ local function alternarVentana()
 	end
 end
 
-botonAbrir.Activated:Connect(alternarVentana)
 botonCerrar.Activated:Connect(alternarVentana)
 botonMinimizar.Activated:Connect(function()
-	local plegada = cuerpo.Size.Y.Offset == 36
-	cuerpo.Size = plegada and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, 36)
-	rayita.Visible = plegada
+	local plegada = cuerpo.Size.Y.Offset == ALTO_BARRA
+	cuerpo.Size = plegada and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, ALTO_BARRA)
+	brillo.Size = cuerpo.Size
 	botonMinimizar.Text = plegada and "-" or "+"
 end)
 conectar(UserInputService.InputBegan, function(input, procesado)
@@ -2152,11 +2700,12 @@ end)
 
 abrirPagina("Visual")
 refrescarFilas()
+alternarVentana() -- se abre sola una vez al entrar; despues, solo con la Ñ
 
 -- Al reaparecer llega un personaje nuevo: se vuelve a vigilar y a vestir
 conectar(jugador.CharacterAdded, function(personaje)
 	vigilarPersonaje(personaje)
-	if #puestas == 0 and not sinBase then
+	if #puestas == 0 and not sinBase and not modoR6 then
 		return
 	end
 	personaje:WaitForChild("Humanoid", 10)
@@ -2176,6 +2725,7 @@ end
 -- Si el script se quita, no deja nada detras
 local function limpiarTodo()
 	soltarPersonaje()
+	ocultarNombre(false)
 	desconectarLista(conexiones)
 	carpetaFx:Destroy()
 	gui:Destroy()
